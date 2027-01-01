@@ -5,6 +5,7 @@ import { buildCatMesh } from './catMesh';
 import { buildIstanbulWorld } from './world';
 import { BreedId, CatEntity, CatParts, ColliderBox, MissionProgress } from './types';
 import { sfx } from './audio';
+import { getCatPortraitSVG, GHIBLI_ICONS } from './ghibliUi';
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
@@ -49,19 +50,22 @@ app.innerHTML = `
   <div id="hud" style="display:none">
     <div class="hud-top">
       <div class="panel">
-        <div class="district-title">
-          <span>🐾 Каракёй: <span id="control-pct">0%</span></span>
+        <div class="district-row">
+          <div id="sun-dial" class="sun-dial">☀️</div>
+          <div>
+            <div class="district-title">Каракёй: <span id="control-pct">0%</span></div>
+            <div class="progress-bar"><div id="control-fill" class="progress-fill"></div></div>
+          </div>
         </div>
-        <div class="progress-bar"><div id="control-fill" class="progress-fill"></div></div>
         <div class="time-row">
-          <span id="time-label">☀️ День</span>
+          <span id="time-label">День</span>
           <button id="time-btn" class="mini-btn">⏩ Время</button>
           <button id="pack-mode-btn" class="mini-btn">Стая: За мной</button>
         </div>
       </div>
 
       <div class="panel missions-panel">
-        <h4>Миссии района</h4>
+        <h4>📜 Миссии района</h4>
         <div id="m-mice" class="mission-item">⬜ Зачистить подвал от мышей (<span id="mice-count">0</span>/6)</div>
         <div id="m-milkman" class="mission-item">⬜ Помочь молочнику Мехмету (колокольчик на балконе)</div>
         <div id="m-recruit" class="mission-item">⬜ Принести рыбу с причала кошке у фонтана</div>
@@ -73,10 +77,10 @@ app.innerHTML = `
     <div id="joystick-zone"><div id="joystick-knob"></div></div>
 
     <div class="actions-cluster">
-      <button id="btn-scent" class="act-btn">✨<br/>Чутьё</button>
-      <button id="btn-meow" class="act-btn">😺<br/>Мяу</button>
-      <button id="btn-pounce" class="act-btn primary">🐾<br/>Цап!</button>
-      <button id="btn-jump" class="act-btn">⬆️<br/>Прыжок</button>
+      <button id="btn-scent" class="act-btn">${GHIBLI_ICONS.scent}<span>Чутьё</span></button>
+      <button id="btn-meow" class="act-btn">${GHIBLI_ICONS.meow}<span>Мяу</span></button>
+      <button id="btn-pounce" class="act-btn primary">${GHIBLI_ICONS.pounce}<span>Цап!</span></button>
+      <button id="btn-jump" class="act-btn">${GHIBLI_ICONS.jump}<span>Прыжок</span></button>
     </div>
   </div>
 
@@ -137,10 +141,8 @@ function renderBreedGrid(
     const b = BREEDS[id];
     const card = document.createElement('div');
     card.className = `breed-card ${id === selectedId ? 'selected' : ''}`;
-    const hex = `#${b.bodyColor.toString(16).padStart(6, '0')}`;
-    const hexAccent = `#${b.pointColor.toString(16).padStart(6, '0')}`;
     card.innerHTML = `
-      <div class="breed-swatch" style="background: linear-gradient(135deg, ${hex} 55%, ${hexAccent} 100%)"></div>
+      <div class="breed-portrait">${getCatPortraitSVG(id)}</div>
       <div>
         <h3>${b.name}</h3>
         <div class="sub">${b.subtitle}</div>
@@ -225,7 +227,7 @@ function updatePackBar() {
   pack.forEach((cat, idx) => {
     const btn = document.createElement('button');
     btn.className = `cat-chip ${idx === activeCatIndex ? 'active' : ''}`;
-    btn.textContent = `🐱 ${cat.breed.name}`;
+    btn.innerHTML = `<span class="chip-ava">${getCatPortraitSVG(cat.breed.id)}</span><span>${cat.breed.name}</span>`;
     btn.onclick = () => switchActiveCat(idx);
     bar.appendChild(btn);
   });
@@ -626,15 +628,30 @@ function animate(now: number) {
   const dt = Math.min(0.05, (now - lastTime) / 1000);
   lastTime = now;
 
-  timeOfDay = (timeOfDay + dt * 0.0055) % 1;
+  // Slow, atmospheric day/night cycle (~15 minutes for a full 24h cycle)
+  timeOfDay = (timeOfDay + dt * 0.0011) % 1;
   world.updateDayNight(timeOfDay);
 
   const label = document.getElementById('time-label');
-  if (label) {
-    if (timeOfDay > 0.28 && timeOfDay < 0.7) label.textContent = '☀️ День';
-    else if (timeOfDay >= 0.7 && timeOfDay < 0.82) label.textContent = '🌅 Закат';
-    else if (timeOfDay >= 0.18 && timeOfDay <= 0.28) label.textContent = '🌄 Рассвет';
-    else label.textContent = '🌙 Ночь';
+  const sunDial = document.getElementById('sun-dial');
+  if (label && sunDial) {
+    if (timeOfDay > 0.28 && timeOfDay < 0.7) {
+      label.textContent = 'День';
+      sunDial.textContent = '☀️';
+      sunDial.style.background = 'linear-gradient(180deg, #bae6fd 65%, #fde68a 100%)';
+    } else if (timeOfDay >= 0.7 && timeOfDay < 0.82) {
+      label.textContent = 'Закат';
+      sunDial.textContent = '🌅';
+      sunDial.style.background = 'linear-gradient(180deg, #fdba74 50%, #7c2d12 100%)';
+    } else if (timeOfDay >= 0.18 && timeOfDay <= 0.28) {
+      label.textContent = 'Рассвет';
+      sunDial.textContent = '🌄';
+      sunDial.style.background = 'linear-gradient(180deg, #fed7aa 50%, #38bdf8 100%)';
+    } else {
+      label.textContent = 'Ночь';
+      sunDial.textContent = '🌙';
+      sunDial.style.background = 'linear-gradient(180deg, #0f172a 60%, #312e81 100%)';
+    }
   }
 
   // Gentle boat bobbing & collectibles rotation
