@@ -3,10 +3,9 @@ import './style.css';
 import { BREEDS, RECRUIT_BREEDS, STARTER_BREEDS } from './breeds';
 import { buildCatMesh } from './catMesh';
 import { buildIstanbulWorld } from './world';
-import { BreedId, CatEntity, ColliderBox, MissionProgress } from './types';
+import { BreedId, CatEntity, CatParts, ColliderBox, MissionProgress } from './types';
 import { sfx } from './audio';
 
-// Register Service Worker for PWA
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('./sw.js').catch(() => {});
@@ -15,17 +14,18 @@ if ('serviceWorker' in navigator) {
 
 const app = document.getElementById('app')!;
 
-// Build DOM UI
 app.innerHTML = `
-  <div id="start-overlay" class="overlay">
-    <div class="title-badge">Стамбул • Каракёй • 3D PoC</div>
-    <h1>Когти Стамбула</h1>
-    <p class="subtitle">
-      Выберите свою первую кошку, соберите верную стаю, помогите жителям квартала и захватите район Каракёй.
-      Работает на iPhone, Android и ПК (WASD + Пробел + E).
-    </p>
-    <div id="starter-grid" class="breed-grid"></div>
-    <button id="start-btn" class="primary-btn">Начать приключение</button>
+  <div id="start-overlay" class="start-overlay">
+    <div class="start-header">
+      <div class="title-badge">Стамбул • Каракёй • 3D PoC</div>
+      <h1>Когти Стамбула</h1>
+    </div>
+
+    <div class="start-bottom">
+      <div class="preview-hint">👆 Свайпайте по кошке, чтобы рассмотреть породу в 3D</div>
+      <div id="starter-grid" class="breed-grid"></div>
+      <button id="start-btn" class="primary-btn">Начать приключение</button>
+    </div>
   </div>
 
   <div id="recruit-overlay" class="overlay hidden">
@@ -83,7 +83,6 @@ app.innerHTML = `
   <div id="toast"></div>
 `;
 
-// Toast helper
 const toastEl = document.getElementById('toast')!;
 let toastTimer: number | undefined;
 function showToast(msg: string, ms = 3000) {
@@ -93,8 +92,45 @@ function showToast(msg: string, ms = 3000) {
   toastTimer = window.setTimeout(() => toastEl.classList.remove('show'), ms);
 }
 
-// Breed card renderer
-function renderBreedGrid(containerId: string, breedIds: BreedId[], selectedId: BreedId, onSelect: (id: BreedId) => void) {
+// Three.js Setup with ACES Filmic Tone Mapping
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.1;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+app.prepend(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.fog = new THREE.FogExp2(0x60a5fa, 0.01);
+
+const camera = new THREE.PerspectiveCamera(54, window.innerWidth / window.innerHeight, 0.1, 160);
+const world = buildIstanbulWorld(scene);
+
+// Live 3D Showcase Cat on Start Screen
+let previewCatParts: CatParts | null = null;
+let previewYaw = 0.45;
+const previewPos = new THREE.Vector3(0, 0, 2);
+
+function updateStartPreviewCat(breedId: BreedId) {
+  if (previewCatParts) {
+    scene.remove(previewCatParts.root);
+  }
+  previewCatParts = buildCatMesh(BREEDS[breedId]);
+  previewCatParts.ring.visible = true;
+  previewCatParts.root.position.copy(previewPos);
+  previewCatParts.root.rotation.y = previewYaw;
+  scene.add(previewCatParts.root);
+}
+
+function renderBreedGrid(
+  containerId: string,
+  breedIds: BreedId[],
+  selectedId: BreedId,
+  onSelect: (id: BreedId) => void
+) {
   const container = document.getElementById(containerId)!;
   container.innerHTML = '';
   breedIds.forEach((id) => {
@@ -105,9 +141,11 @@ function renderBreedGrid(containerId: string, breedIds: BreedId[], selectedId: B
     const hexAccent = `#${b.pointColor.toString(16).padStart(6, '0')}`;
     card.innerHTML = `
       <div class="breed-swatch" style="background: linear-gradient(135deg, ${hex} 55%, ${hexAccent} 100%)"></div>
-      <h3>${b.name}</h3>
-      <div class="sub">${b.subtitle}</div>
-      <div class="trait">${b.trait}</div>
+      <div>
+        <h3>${b.name}</h3>
+        <div class="sub">${b.subtitle}</div>
+        <div class="trait">${b.trait}</div>
+      </div>
     `;
     card.onclick = () => {
       onSelect(id);
@@ -119,27 +157,17 @@ function renderBreedGrid(containerId: string, breedIds: BreedId[], selectedId: B
 
 let selectedStarter: BreedId = 'ragdoll';
 let selectedRecruit: BreedId = 'maine_coon';
-renderBreedGrid('starter-grid', STARTER_BREEDS, selectedStarter, (id) => (selectedStarter = id));
-
-// Three.js Setup
-const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-renderer.setSize(window.innerWidth, window.innerHeight);
-renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-app.prepend(renderer.domElement);
-
-const scene = new THREE.Scene();
-scene.fog = new THREE.FogExp2(0x7dd3fc, 0.012);
-
-const camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.1, 140);
-const world = buildIstanbulWorld(scene);
+updateStartPreviewCat(selectedStarter);
+renderBreedGrid('starter-grid', STARTER_BREEDS, selectedStarter, (id) => {
+  selectedStarter = id;
+  updateStartPreviewCat(id);
+});
 
 // Game State
 const pack: CatEntity[] = [];
 let activeCatIndex = 0;
 let packMode: 'follow' | 'hunt' = 'follow';
-let timeOfDay = 0.48; // Start at bright day
+let timeOfDay = 0.48;
 let scentActive = false;
 let victoryShown = false;
 
@@ -227,12 +255,15 @@ function updateMissionHUD() {
   }
 }
 
-// Start & Modal Handlers
 let gameStarted = false;
 document.getElementById('start-btn')!.onclick = () => {
+  if (previewCatParts) {
+    scene.remove(previewCatParts.root);
+    previewCatParts = null;
+  }
   document.getElementById('start-overlay')!.classList.add('hidden');
   document.getElementById('hud')!.style.display = 'block';
-  spawnCat(selectedStarter, new THREE.Vector3(0, 0, 2), true);
+  spawnCat(selectedStarter, previewPos.clone(), true);
   gameStarted = true;
   sfx.meow(540);
   showToast('Добро пожаловать в Каракёй! Изучите квартал и помогите жителям.', 4000);
@@ -242,7 +273,6 @@ document.getElementById('victory-continue-btn')!.onclick = () => {
   document.getElementById('victory-overlay')!.classList.add('hidden');
 };
 
-// Recruitment Modal
 function openRecruitModal() {
   renderBreedGrid('recruit-grid', RECRUIT_BREEDS, selectedRecruit, (id) => (selectedRecruit = id));
   document.getElementById('recruit-overlay')!.classList.remove('hidden');
@@ -259,7 +289,7 @@ document.getElementById('recruit-confirm-btn')!.onclick = () => {
   showToast(`${newCat.breed.name} вступил(а) в вашу стаю! Переключайтесь внизу экрана.`, 4000);
 };
 
-// Input State (Keyboard + Virtual Joystick + Camera Orbit)
+// Keyboard Input
 const keys: Record<string, boolean> = {};
 window.addEventListener('keydown', (e) => {
   keys[e.code] = true;
@@ -275,7 +305,7 @@ window.addEventListener('keyup', (e) => {
   keys[e.code] = false;
 });
 
-// Virtual Joystick
+// Virtual Joystick (Multi-touch independent)
 const joyZone = document.getElementById('joystick-zone')!;
 const joyKnob = document.getElementById('joystick-knob')!;
 let joyVec = { x: 0, y: 0 };
@@ -285,7 +315,7 @@ function handleJoyMove(clientX: number, clientY: number) {
   const rect = joyZone.getBoundingClientRect();
   const cx = rect.left + rect.width / 2;
   const cy = rect.top + rect.height / 2;
-  const maxR = rect.width / 2 - 20;
+  const maxR = rect.width / 2 - 22;
   let dx = clientX - cx;
   let dy = clientY - cy;
   const dist = Math.hypot(dx, dy);
@@ -299,13 +329,17 @@ function handleJoyMove(clientX: number, clientY: number) {
 }
 
 joyZone.addEventListener('pointerdown', (e) => {
+  e.preventDefault();
   e.stopPropagation();
   joyTouchId = e.pointerId;
   joyZone.setPointerCapture(e.pointerId);
   handleJoyMove(e.clientX, e.clientY);
 });
 joyZone.addEventListener('pointermove', (e) => {
-  if (e.pointerId === joyTouchId) handleJoyMove(e.clientX, e.clientY);
+  if (e.pointerId === joyTouchId) {
+    e.preventDefault();
+    handleJoyMove(e.clientX, e.clientY);
+  }
 });
 const resetJoy = (e: PointerEvent) => {
   if (e.pointerId === joyTouchId) {
@@ -317,7 +351,7 @@ const resetJoy = (e: PointerEvent) => {
 joyZone.addEventListener('pointerup', resetJoy);
 joyZone.addEventListener('pointercancel', resetJoy);
 
-// Camera Orbit by dragging anywhere else on canvas
+// Camera Orbit (or Start Preview Rotation)
 let camYaw = 0;
 let camPitch = 0.42;
 let camDragId: number | null = null;
@@ -335,15 +369,19 @@ window.addEventListener('pointermove', (e) => {
     const dy = e.clientY - lastDragY;
     lastDragX = e.clientX;
     lastDragY = e.clientY;
-    camYaw -= dx * 0.007;
-    camPitch = Math.max(0.15, Math.min(1.05, camPitch + dy * 0.005));
+    if (!gameStarted) {
+      previewYaw += dx * 0.01;
+    } else {
+      camYaw -= dx * 0.007;
+      camPitch = Math.max(0.15, Math.min(1.05, camPitch + dy * 0.005));
+    }
   }
 });
 window.addEventListener('pointerup', (e) => {
   if (e.pointerId === camDragId) camDragId = null;
 });
 
-// HUD Buttons
+// Actions
 function triggerJump() {
   if (!gameStarted || !pack[activeCatIndex]) return;
   const cat = pack[activeCatIndex];
@@ -367,13 +405,13 @@ function attachCarriedItem(cat: CatEntity, item: 'bell' | 'fish') {
   if (item === 'bell') {
     const b = new THREE.Mesh(
       new THREE.ConeGeometry(0.12, 0.2, 10),
-      new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.8, roughness: 0.2 })
+      new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.85, roughness: 0.2 })
     );
     cat.parts.mouthSlot.add(b);
   } else {
     const f = new THREE.Mesh(
       new THREE.CapsuleGeometry(0.06, 0.2, 4, 8),
-      new THREE.MeshStandardMaterial({ color: 0x38bdf8, metalness: 0.4 })
+      new THREE.MeshStandardMaterial({ color: 0x38bdf8, metalness: 0.45 })
     );
     f.rotation.z = Math.PI / 2;
     cat.parts.mouthSlot.add(f);
@@ -408,7 +446,6 @@ function triggerPounce() {
   cat.velocity.z += forward.z * 4.5;
   if (cat.onGround) cat.velocity.y = 2.6;
 
-  // 1. Check Mice
   for (let i = 0; i < world.mice.length; i++) {
     const m = world.mice[i];
     if (m.alive && m.position.distanceTo(cat.position) < cat.breed.pounceRadius) {
@@ -417,7 +454,6 @@ function triggerPounce() {
     }
   }
 
-  // 2. Check Silver Bell on Balcony
   if (!missions.hasBell && !missions.milkmanDone && world.bellMesh.visible) {
     if (cat.position.distanceTo(world.bellMesh.position) < 2.2) {
       missions.hasBell = true;
@@ -429,7 +465,6 @@ function triggerPounce() {
     }
   }
 
-  // 3. Check Milkman Delivery
   if (missions.hasBell && !missions.milkmanDone && cat.position.distanceTo(world.milkmanPos) < 3.0) {
     missions.hasBell = false;
     missions.milkmanDone = true;
@@ -444,7 +479,6 @@ function triggerPounce() {
     return;
   }
 
-  // 4. Check Fresh Fish on Pier
   if (!missions.hasFish && !missions.recruitDone && world.fishMesh.visible) {
     if (cat.position.distanceTo(world.fishMesh.position) < 2.3) {
       missions.hasFish = true;
@@ -456,7 +490,6 @@ function triggerPounce() {
     }
   }
 
-  // 5. Check Stray Cat Recruitment
   if (missions.hasFish && !missions.recruitDone && cat.position.distanceTo(world.strayCatPos) < 2.8) {
     missions.hasFish = false;
     cat.carryingItem = null;
@@ -465,7 +498,6 @@ function triggerPounce() {
     return;
   }
 
-  // Context hints if near NPCs without item
   if (!missions.hasBell && !missions.milkmanDone && cat.position.distanceTo(world.milkmanPos) < 3.0) {
     scentActive = true;
     world.scentTrailGroup.visible = true;
@@ -475,14 +507,24 @@ function triggerPounce() {
   }
 }
 
-document.getElementById('btn-jump')!.onclick = triggerJump;
-document.getElementById('btn-pounce')!.onclick = triggerPounce;
-document.getElementById('btn-meow')!.onclick = triggerMeow;
-document.getElementById('btn-scent')!.onclick = () => {
+// Bind Multi-Touch Action Buttons via pointerdown for simultaneous joystick + jump!
+function bindTouchAction(id: string, fn: () => void) {
+  const el = document.getElementById(id)!;
+  el.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    fn();
+  });
+}
+
+bindTouchAction('btn-jump', triggerJump);
+bindTouchAction('btn-pounce', triggerPounce);
+bindTouchAction('btn-meow', triggerMeow);
+bindTouchAction('btn-scent', () => {
   scentActive = !scentActive;
   world.scentTrailGroup.visible = scentActive && !missions.milkmanDone;
   showToast(scentActive ? 'Кошачье чутьё включено (след к колокольчику)' : 'Чутьё выключено', 2000);
-};
+});
 
 document.getElementById('time-btn')!.onclick = () => {
   timeOfDay = (timeOfDay + 0.25) % 1;
@@ -499,9 +541,8 @@ document.getElementById('pack-mode-btn')!.onclick = () => {
 // Collision & Ground Resolution
 function moveAndCollide(cat: CatEntity, dt: number, colliders: ColliderBox[]) {
   const radius = 0.32;
-  cat.velocity.y -= 20 * dt; // Gravity
+  cat.velocity.y -= 20 * dt;
 
-  // Horizontal X
   cat.position.x += cat.velocity.x * dt;
   for (const box of colliders) {
     if (
@@ -517,7 +558,6 @@ function moveAndCollide(cat: CatEntity, dt: number, colliders: ColliderBox[]) {
     }
   }
 
-  // Horizontal Z
   cat.position.z += cat.velocity.z * dt;
   for (const box of colliders) {
     if (
@@ -533,16 +573,13 @@ function moveAndCollide(cat: CatEntity, dt: number, colliders: ColliderBox[]) {
     }
   }
 
-  // World bounds
   cat.position.x = Math.max(-24, Math.min(27, cat.position.x));
   cat.position.z = Math.max(-24, Math.min(24, cat.position.z));
 
-  // Prevent walking into water unless on pier
   if (cat.position.x > 21.8 && (cat.position.z < -3.1 || cat.position.z > 1.1)) {
     cat.position.x = 21.8;
   }
 
-  // Vertical Y
   cat.position.y += cat.velocity.y * dt;
   let groundY = 0;
   for (const box of colliders) {
@@ -567,18 +604,17 @@ function moveAndCollide(cat: CatEntity, dt: number, colliders: ColliderBox[]) {
   }
 }
 
-function animateCat(cat: CatEntity, speed: number, dt: number) {
-  cat.animTime += dt * (2.5 + speed * 2.2);
+function animateCatParts(parts: CatParts, animTime: number, speed: number, onGround: boolean) {
   const swing = Math.min(1, speed / 4) * 0.65;
-  cat.parts.legFL.rotation.x = Math.sin(cat.animTime) * swing;
-  cat.parts.legBR.rotation.x = Math.sin(cat.animTime) * swing;
-  cat.parts.legFR.rotation.x = -Math.sin(cat.animTime) * swing;
-  cat.parts.legBL.rotation.x = -Math.sin(cat.animTime) * swing;
-  cat.parts.tail.rotation.z = Math.sin(cat.animTime * 0.7) * 0.25;
-  cat.parts.head.rotation.x = cat.onGround ? Math.sin(cat.animTime * 0.5) * 0.04 : -0.2;
+  parts.legFL.rotation.x = Math.sin(animTime) * swing;
+  parts.legBR.rotation.x = Math.sin(animTime) * swing;
+  parts.legFR.rotation.x = -Math.sin(animTime) * swing;
+  parts.legBL.rotation.x = -Math.sin(animTime) * swing;
 
-  cat.parts.root.position.copy(cat.position);
-  cat.parts.root.rotation.y = cat.rotationY;
+  parts.tailSegments.forEach((seg, idx) => {
+    seg.rotation.z = Math.sin(animTime * 0.7 - idx * 0.55) * (0.14 + idx * 0.08);
+  });
+  parts.head.rotation.x = onGround ? Math.sin(animTime * 0.5) * 0.04 : -0.2;
 }
 
 // Main Loop
@@ -590,8 +626,7 @@ function animate(now: number) {
   const dt = Math.min(0.05, (now - lastTime) / 1000);
   lastTime = now;
 
-  // Day/Night progression (full cycle ~ 2.5 minutes)
-  timeOfDay = (timeOfDay + dt * 0.0065) % 1;
+  timeOfDay = (timeOfDay + dt * 0.0055) % 1;
   world.updateDayNight(timeOfDay);
 
   const label = document.getElementById('time-label');
@@ -602,19 +637,20 @@ function animate(now: number) {
     else label.textContent = '🌙 Ночь';
   }
 
-  // Rotate floating markers & collectibles
+  // Gentle boat bobbing & collectibles rotation
   const bob = Math.sin(now * 0.004) * 0.12;
+  world.boatGroup.position.y = -0.05 + Math.sin(now * 0.0018) * 0.08;
+  world.boatGroup.rotation.z = Math.sin(now * 0.0015) * 0.04;
   world.bellMesh.rotation.y += dt * 2;
   world.bellMesh.position.y = 3.55 + bob;
   world.fishMesh.rotation.y += dt * 1.6;
-  world.fishMesh.position.y = 1.05 + bob * 0.5;
+  world.fishMesh.position.y = 1.08 + bob * 0.5;
   world.milkmanMarker.rotation.y += dt * 2;
   world.strayMarker.rotation.y += dt * 2;
 
   if (gameStarted && pack.length > 0) {
     const player = pack[activeCatIndex];
 
-    // Input vector relative to camera yaw
     let ix = joyVec.x;
     let iy = joyVec.y;
     if (keys['KeyW'] || keys['ArrowUp']) iy -= 1;
@@ -630,15 +666,26 @@ function animate(now: number) {
 
     const baseSpeed = 6.2 * player.breed.speedMultiplier;
     if (len > 0.08) {
-      const moveAngle = Math.atan2(ix, iy) + camYaw;
+      // Camera-relative movement:
+      // Camera is at player - camForward * dist, looking toward +camForward.
+      // camForward = (sin(camYaw), cos(camYaw))
+      // camRight = cross(camForward, up) = (-cos(camYaw), sin(camYaw))
+      const fwdX = Math.sin(camYaw);
+      const fwdZ = Math.cos(camYaw);
+      const rightX = -Math.cos(camYaw);
+      const rightZ = Math.sin(camYaw);
+
+      const moveX = fwdX * -iy + rightX * ix;
+      const moveZ = fwdZ * -iy + rightZ * ix;
+      const moveAngle = Math.atan2(moveX, moveZ);
+
       player.velocity.x = Math.sin(moveAngle) * baseSpeed * Math.min(1, len);
       player.velocity.z = Math.cos(moveAngle) * baseSpeed * Math.min(1, len);
 
-      // Smoothly turn cat
       let diff = moveAngle - player.rotationY;
       while (diff > Math.PI) diff -= Math.PI * 2;
       while (diff < -Math.PI) diff += Math.PI * 2;
-      player.rotationY += diff * Math.min(1, dt * 12);
+      player.rotationY += diff * Math.min(1, dt * 14);
     } else {
       player.velocity.x *= 0.78;
       player.velocity.z *= 0.78;
@@ -646,7 +693,10 @@ function animate(now: number) {
 
     if (player.pounceCooldown > 0) player.pounceCooldown -= dt;
     moveAndCollide(player, dt, world.colliders);
-    animateCat(player, Math.hypot(player.velocity.x, player.velocity.z), dt);
+    player.animTime += dt * (2.5 + Math.hypot(player.velocity.x, player.velocity.z) * 2.2);
+    animateCatParts(player.parts, player.animTime, Math.hypot(player.velocity.x, player.velocity.z), player.onGround);
+    player.parts.root.position.copy(player.position);
+    player.parts.root.rotation.y = player.rotationY;
 
     // AI Pack Members
     pack.forEach((cat, idx) => {
@@ -657,7 +707,6 @@ function animate(now: number) {
         player.position.z - Math.cos(player.rotationY) * 1.6
       );
 
-      // Hunt mode: chase nearest alive mouse!
       let nearestMouseIdx = -1;
       let nearestDist = 14;
       if (packMode === 'hunt') {
@@ -672,9 +721,7 @@ function animate(now: number) {
         });
         if (nearestMouseIdx !== -1) {
           target = world.mice[nearestMouseIdx].position;
-          if (nearestDist < 1.1) {
-            catchMouse(nearestMouseIdx);
-          }
+          if (nearestDist < 1.1) catchMouse(nearestMouseIdx);
         }
       }
 
@@ -691,16 +738,19 @@ function animate(now: number) {
         cat.velocity.z *= 0.75;
       }
       moveAndCollide(cat, dt, world.colliders);
-      animateCat(cat, Math.hypot(cat.velocity.x, cat.velocity.z), dt);
+      const spd = Math.hypot(cat.velocity.x, cat.velocity.z);
+      cat.animTime += dt * (2.5 + spd * 2.2);
+      animateCatParts(cat.parts, cat.animTime, spd, cat.onGround);
+      cat.parts.root.position.copy(cat.position);
+      cat.parts.root.rotation.y = cat.rotationY;
     });
 
-    // Update Mice in Basement
+    // Update Mice
     world.mice.forEach((m) => {
       if (!m.alive) return;
       m.wanderTimer -= dt;
       const distToPlayer = m.position.distanceTo(player.position);
       if (distToPlayer < 4.5) {
-        // Flee from player
         m.wanderAngle = Math.atan2(m.position.x - player.position.x, m.position.z - player.position.z);
         m.wanderTimer = 0.5;
       } else if (m.wanderTimer <= 0) {
@@ -710,7 +760,6 @@ function animate(now: number) {
       const mSpd = distToPlayer < 4.5 ? 3.5 : 1.5;
       m.position.x += Math.sin(m.wanderAngle) * mSpd * dt;
       m.position.z += Math.cos(m.wanderAngle) * mSpd * dt;
-      // Keep inside basement bounds
       m.position.x = Math.max(4.8, Math.min(15.2, m.position.x));
       m.position.z = Math.max(-21.2, Math.min(-10.8, m.position.z));
       m.mesh.position.copy(m.position);
@@ -718,20 +767,22 @@ function animate(now: number) {
     });
 
     // Third-person camera follow
-    const camDist = 6.5;
+    const camDist = 6.2;
     const targetCamPos = new THREE.Vector3(
       player.position.x - Math.sin(camYaw) * camDist * Math.cos(camPitch),
       player.position.y + 1.2 + Math.sin(camPitch) * camDist,
       player.position.z - Math.cos(camYaw) * camDist * Math.cos(camPitch)
     );
     camera.position.lerp(targetCamPos, Math.min(1, dt * 8));
-    camTarget.lerp(new THREE.Vector3(player.position.x, player.position.y + 0.7, player.position.z), Math.min(1, dt * 10));
+    camTarget.lerp(new THREE.Vector3(player.position.x, player.position.y + 0.65, player.position.z), Math.min(1, dt * 10));
     camera.lookAt(camTarget);
-  } else {
-    // Cinematic orbit camera on start screen
-    const a = now * 0.00025;
-    camera.position.set(Math.sin(a) * 16, 7.5, Math.cos(a) * 16);
-    camera.lookAt(0, 1.5, 0);
+  } else if (previewCatParts) {
+    // Live 3D Showcase Camera on Start Screen
+    if (camDragId === null) previewYaw += dt * 0.45;
+    previewCatParts.root.rotation.y = previewYaw;
+    animateCatParts(previewCatParts, now * 0.003, 0, true);
+    camera.position.set(previewPos.x, previewPos.y + 1.05, previewPos.z + 2.35);
+    camera.lookAt(previewPos.x, previewPos.y + 0.42, previewPos.z);
   }
 
   renderer.render(scene, camera);

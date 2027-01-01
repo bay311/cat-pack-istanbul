@@ -27,6 +27,7 @@ export interface CatParts {
   body: THREE.Group;
   head: THREE.Group;
   tail: THREE.Group;
+  tailSegments: THREE.Group[];
   legFL: THREE.Group;
   legFR: THREE.Group;
   legBL: THREE.Group;
