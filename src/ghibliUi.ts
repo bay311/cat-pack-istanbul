@@ -41,8 +41,9 @@ export function drawGhibliMinimap(canvas: HTMLCanvasElement, state: MinimapState
   const cy = h / 2;
   const r = w / 2 - 4;
 
-  const toX = (wx: number) => cx + (wx / 30) * (r * 0.92);
-  const toY = (wz: number) => cy + (wz / 30) * (r * 0.92);
+  // Map expanded world [-60..40] centered around (-10, 0) -> canvas
+  const toX = (wx: number) => cx + ((wx + 10) / 56) * (r * 0.92);
+  const toY = (wz: number) => cy + (wz / 56) * (r * 0.92);
 
   ctx.clearRect(0, 0, w, h);
   ctx.save();
@@ -53,61 +54,83 @@ export function drawGhibliMinimap(canvas: HTMLCanvasElement, state: MinimapState
   ctx.fillStyle = '#efe0c2';
   ctx.fillRect(0, 0, w, h);
 
+  // Roads
   ctx.strokeStyle = '#d7c099';
-  ctx.lineWidth = 10;
+  ctx.lineWidth = 7;
   ctx.beginPath();
-  ctx.moveTo(toX(-16), toY(-10));
-  ctx.lineTo(toX(20), toY(-10));
-  ctx.moveTo(toX(0), toY(-18));
-  ctx.lineTo(toX(0), toY(18));
+  ctx.moveTo(toX(-50), toY(0));
+  ctx.lineTo(toX(28), toY(0));
+  ctx.moveTo(toX(0), toY(-48));
+  ctx.lineTo(toX(0), toY(48));
   ctx.stroke();
 
-  ctx.fillStyle = '#7bb4c4';
-  ctx.fillRect(toX(21.5), 0, w - toX(21.5), h);
+  // Bosphorus water east of x=28
+  ctx.fillStyle = '#6fb7ca';
+  ctx.fillRect(toX(28), 0, w - toX(28), h);
 
+  // Pier
   ctx.fillStyle = '#a06a38';
-  ctx.fillRect(toX(21.4), toY(-3.2), toX(27.6) - toX(21.4), toY(1.2) - toY(-3.2));
+  ctx.fillRect(toX(28), toY(-2.2), toX(34.6) - toX(28), toY(2.2) - toY(-2.2));
 
+  // Houses footprints
   ctx.fillStyle = '#c49a6c';
   ctx.strokeStyle = '#6b4829';
-  ctx.lineWidth = 1.2;
+  ctx.lineWidth = 1;
   const drawBox = (x: number, z: number, bw: number, bd: number) => {
-    ctx.fillRect(toX(x - bw / 2), toY(z - bd / 2), (bw / 30) * r * 0.92, (bd / 30) * r * 0.92);
-    ctx.strokeRect(toX(x - bw / 2), toY(z - bd / 2), (bw / 30) * r * 0.92, (bd / 30) * r * 0.92);
+    const sx = (bw / 56) * r * 0.92;
+    const sz = (bd / 56) * r * 0.92;
+    ctx.fillRect(toX(x) - sx / 2, toY(z) - sz / 2, sx, sz);
+    ctx.strokeRect(toX(x) - sx / 2, toY(z) - sz / 2, sx, sz);
   };
-  drawBox(-18.5, -14.5, 8, 8);
-  drawBox(-17.5, 12.0, 7, 7);
-  drawBox(-7.5, 19.5, 8, 6);
-  drawBox(8.5, 19.5, 8, 6);
+  [
+    [-17.5, -7.0, 5.5, 5.5],
+    [-1.5, -6.9, 5.5, 5.5],
+    [5.6, -7.0, 5.2, 5.2],
+    [22.0, -7.2, 5.5, 5.5],
+    [-10.5, 8.5, 5.5, 5.5],
+    [-1.2, 7.1, 5.5, 5.5],
+    [4.1, 7.5, 5.2, 5.2],
+    [15.6, 7.1, 5.5, 5.5],
+    [22.2, 7.2, 5.2, 5.2],
+    [-26, -18, 6.5, 6.5],
+    [-24, 2, 5.8, 5.8],
+    [-28, 22, 6.5, 6.5],
+    [-44, -8, 6.8, 6.8],
+    [-42, 16, 5.8, 5.8],
+    [-18, -36, 6.5, 6.5],
+    [4, -38, 6, 6],
+    [18, 32, 5.8, 5.8],
+    [-14, 38, 6.5, 6.5],
+  ].forEach(([x, z, bw, bd]) => drawBox(x, z, bw, bd));
 
+  // Cellar
   ctx.fillStyle = state.miceDone ? 'rgba(101, 163, 13, 0.35)' : 'rgba(180, 83, 9, 0.32)';
-  ctx.fillRect(toX(4), toY(-22), toX(16) - toX(4), toY(-10) - toY(-22));
-  ctx.strokeStyle = '#5c3d24';
-  ctx.strokeRect(toX(4), toY(-22), toX(16) - toX(4), toY(-10) - toY(-22));
+  ctx.fillRect(toX(10), toY(-22), toX(21) - toX(10), toY(-11) - toY(-22));
 
+  // Fountain
   ctx.fillStyle = '#5ea5b8';
   ctx.beginPath();
-  ctx.arc(toX(6), toY(9), 4, 0, Math.PI * 2);
+  ctx.arc(toX(8.5), toY(6.5), 3, 0, Math.PI * 2);
   ctx.fill();
 
   const dot = (wx: number, wz: number, color: string) => {
     ctx.fillStyle = color;
     ctx.strokeStyle = '#3d2817';
-    ctx.lineWidth = 1.2;
+    ctx.lineWidth = 1.1;
     ctx.beginPath();
-    ctx.arc(toX(wx), toY(wz), 3.8, 0, Math.PI * 2);
+    ctx.arc(toX(wx), toY(wz), 3.4, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
   };
 
   if (!state.milkmanDone) {
-    dot(state.hasBell ? -10 : -13.2, state.hasBell ? -6.2 : 11.6, '#38bdf8');
+    dot(state.hasBell ? -10.5 : -7.2, state.hasBell ? -8.8 : 8.5, '#38bdf8');
   }
   if (!state.recruitDone) {
-    dot(state.hasFish ? 8.5 : 26.2, state.hasFish ? 9.2 : -1, '#4ade80');
+    dot(state.hasFish ? 10.5 : 33.2, state.hasFish ? 6.8 : 0, '#4ade80');
   }
   if (!state.miceDone) {
-    dot(10, -16, '#f97316');
+    dot(15.5, -16.5, '#f97316');
   }
 
   const px = toX(state.playerX);
@@ -117,12 +140,12 @@ export function drawGhibliMinimap(canvas: HTMLCanvasElement, state: MinimapState
   ctx.rotate(Math.atan2(Math.sin(state.playerYaw), -Math.cos(state.playerYaw)));
   ctx.fillStyle = '#d97706';
   ctx.strokeStyle = '#3d2817';
-  ctx.lineWidth = 1.4;
+  ctx.lineWidth = 1.3;
   ctx.beginPath();
-  ctx.moveTo(0, -6);
-  ctx.lineTo(4.5, 4.5);
-  ctx.lineTo(0, 2);
-  ctx.lineTo(-4.5, 4.5);
+  ctx.moveTo(0, -5.5);
+  ctx.lineTo(4, 4);
+  ctx.lineTo(0, 1.8);
+  ctx.lineTo(-4, 4);
   ctx.closePath();
   ctx.fill();
   ctx.stroke();
@@ -131,14 +154,14 @@ export function drawGhibliMinimap(canvas: HTMLCanvasElement, state: MinimapState
   ctx.restore();
 
   ctx.strokeStyle = '#5c3d24';
-  ctx.lineWidth = 3;
+  ctx.lineWidth = 2.8;
   ctx.beginPath();
   ctx.arc(cx, cy, r, 0, Math.PI * 2);
   ctx.stroke();
 
   ctx.strokeStyle = '#d9a441';
-  ctx.lineWidth = 1.5;
+  ctx.lineWidth = 1.4;
   ctx.beginPath();
-  ctx.arc(cx, cy, r - 2.5, 0, Math.PI * 2);
+  ctx.arc(cx, cy, r - 2.2, 0, Math.PI * 2);
   ctx.stroke();
 }

@@ -19,75 +19,89 @@ app.innerHTML = `
   <div id="loading-screen">
     <div class="loader-spinner"></div>
     <div style="font-size:18px;font-weight:700">Загружаем Стамбул и кошек…</div>
-    <div style="font-size:12px;opacity:0.8;font-family:sans-serif">Подготовка 3D-моделей и анимаций</div>
+    <div style="font-size:12px;opacity:0.8;font-family:sans-serif">Готовим акварельный мир и стаю</div>
   </div>
 
+  <!-- Ghibli Storybook Start Screen -->
   <div id="start-overlay" class="start-overlay hidden">
-    <div class="start-header">
-      <div class="title-badge">Стамбул • Каракёй • 3D</div>
-      <h1>Когти Стамбула</h1>
+    <div class="start-banner-wrap">
+      <div class="ribbon-banner"><h1>Выбери кошку</h1></div>
+      <div class="start-sub-hint">Свайпайте по кошке, чтобы рассмотреть её в 3D</div>
     </div>
 
-    <div class="start-bottom">
-      <div class="preview-hint">👆 Свайпайте по кошке, чтобы рассмотреть породу в 3D</div>
-      <div id="starter-grid" class="breed-grid"></div>
-      <button id="start-btn" class="primary-btn">Начать приключение</button>
+    <div class="storybook-bar">
+      <div id="selected-trait-line" class="selected-trait-line"></div>
+      <div class="storybook-row">
+        <div id="starter-grid" class="medallions-group"></div>
+        <button id="start-btn" class="wax-play-btn">ИГРАТЬ</button>
+      </div>
     </div>
   </div>
 
+  <!-- Companion Recruitment Modal -->
   <div id="recruit-overlay" class="overlay hidden">
-    <div class="title-badge">Новый член стаи!</div>
-    <h1>Выберите породу компаньона</h1>
-    <p class="subtitle">Бродяга впечатлён вашей смелостью и готов вступить в стаю. Выберите породу и окрас:</p>
-    <div id="recruit-grid" class="breed-grid"></div>
-    <button id="recruit-confirm-btn" class="primary-btn">Принять в стаю</button>
+    <div class="modal-box">
+      <h2>Новый член стаи!</h2>
+      <p>Бродяга впечатлён вашей смелостью. Выберите породу и окрас компаньона:</p>
+      <div id="recruit-trait-line" class="selected-trait-line"></div>
+      <div id="recruit-grid" class="recruit-medallions"></div>
+      <button id="recruit-confirm-btn" class="wax-play-btn" style="width:120px;height:52px;border-radius:999px">Принять</button>
+    </div>
   </div>
 
+  <!-- Victory Modal -->
   <div id="victory-overlay" class="overlay hidden">
-    <div class="title-badge">100% Контроля</div>
-    <h1>Район Каракёй захвачен!</h1>
-    <p class="subtitle">
-      Ваша стая прогнала мышей из подвала, выручила молочника Мехмета и обрела новых друзей.
-      В полной версии игры здесь откроется переход в Гранд-Базар и на крыши Галаты!
-    </p>
-    <button id="victory-continue-btn" class="primary-btn">Продолжить прогулку</button>
+    <div class="modal-box">
+      <h2>Каракёй ваш на 100%!</h2>
+      <p>
+        Ваша стая прогнала мышей из подвала, выручила молочника Мехмета и обрела нового друга.
+        В полной версии здесь откроется путь в Гранд-Базар и на крыши Галаты!
+      </p>
+      <button id="victory-continue-btn" class="wax-play-btn" style="width:160px;height:50px;border-radius:999px">Гулять дальше</button>
+    </div>
   </div>
 
+  <!-- Minimalist Studio Ghibli In-Game HUD -->
   <div id="hud" style="display:none">
     <div class="hud-top">
-      <div class="hud-left-stack">
-        <div class="district-plaque-wrap">
-          <div class="district-plaque" style="background-image:url('${UI_SPRITES.plaque}')">
-            <div class="district-title">Каракёй: <span id="control-pct">0%</span></div>
-            <div class="progress-bar"><div id="control-fill" class="progress-fill"></div></div>
-            <div class="time-row">
-              <span id="time-label">День</span>
-              <button id="time-btn" class="mini-btn">⏩</button>
-              <button id="pack-mode-btn" class="mini-btn">Стая: За мной</button>
-            </div>
-          </div>
+      <div class="hud-tl">
+        <div class="dial-map-row">
           <img id="sundial-img" class="sundial-sprite" src="${UI_SPRITES.sundial}" alt="Время суток" />
+          <div id="minimap-wrap"><canvas id="minimap" width="120" height="120"></canvas></div>
         </div>
-        <div id="minimap-wrap"><canvas id="minimap" width="120" height="120"></canvas></div>
+        <div class="district-ribbon">
+          <span>Каракёй • <span id="control-pct">0%</span></span>
+          <div class="progress-bar"><div id="control-fill" class="progress-fill"></div></div>
+        </div>
       </div>
 
-      <div class="missions-scroll" style="background-image:url('${UI_SPRITES.scroll}')">
-        <h4>Миссии района</h4>
-        <div id="m-mice" class="mission-item"><span class="mission-check"></span><span>Подвал от мышей <span class="nowrap">(<span id="mice-count">0</span>/6)</span></span></div>
-        <div id="m-milkman" class="mission-item"><span class="mission-check"></span><span>Колокольчик Мехмета (балкон)</span></div>
-        <div id="m-recruit" class="mission-item"><span class="mission-check"></span><span>Рыба с причала для бродяги</span></div>
+      <div class="hud-tr">
+        <button id="quest-toggle-btn" class="quest-bookmark">
+          <span class="pin"></span>
+          <span id="quest-summary-text" class="quest-bookmark-text">Квест: Подвал от мышей (0/6)</span>
+        </button>
+        <div id="quest-drawer" class="quest-scroll-drawer hidden" style="background-image:url('${UI_SPRITES.scroll}')">
+          <h4>Миссии района</h4>
+          <div id="m-mice" class="mission-item"><span class="mission-check"></span><span>Подвал от мышей (<span id="mice-count">0</span>/6)</span></div>
+          <div id="m-milkman" class="mission-item"><span class="mission-check"></span><span>Колокольчик Мехмета</span></div>
+          <div id="m-recruit" class="mission-item"><span class="mission-check"></span><span>Рыба бродяге у фонтана</span></div>
+          <div class="scroll-actions">
+            <button id="time-btn" class="mini-btn">⏩ Время</button>
+            <button id="pack-mode-btn" class="mini-btn">Стая: За мной</button>
+          </div>
+        </div>
       </div>
     </div>
 
-    <div id="pack-bar" class="pack-bar" style="background-image:url('${UI_SPRITES.plaque}')"></div>
+    <div id="pack-bar" class="pack-tray"></div>
 
-    <div id="joystick-zone"><div id="joystick-knob"></div></div>
+    <div id="joystick-zone"><div id="joystick-knob">🐾</div></div>
 
-    <div class="actions-cluster">
+    <div class="actions-arc">
       <button id="btn-scent" class="sprite-btn"><img src="${UI_SPRITES.btnScent}" alt="Чутьё" /><span>ЧУТЬЁ</span></button>
       <button id="btn-meow" class="sprite-btn"><img src="${UI_SPRITES.btnMeow}" alt="Мяу" /><span>МЯУ</span></button>
-      <button id="btn-pounce" class="sprite-btn"><img src="${UI_SPRITES.btnPounce}" alt="Цап!" /><span>ЦАП!</span></button>
       <button id="btn-jump" class="sprite-btn"><img src="${UI_SPRITES.btnJump}" alt="Прыжок" /><span>ПРЫЖОК</span></button>
+      <button id="btn-pounce" class="sprite-btn"><img src="${UI_SPRITES.btnPounce}" alt="Цап!" /><span>ЦАП!</span></button>
     </div>
   </div>
 
@@ -110,21 +124,21 @@ renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.05;
+renderer.toneMappingExposure = 1.06;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 app.prepend(renderer.domElement);
 
 const scene = new THREE.Scene();
-scene.fog = new THREE.FogExp2(0x88c9e8, 0.011);
+scene.fog = new THREE.FogExp2(0xfce7c4, 0.004);
 
-const camera = new THREE.PerspectiveCamera(52, window.innerWidth / window.innerHeight, 0.08, 160);
+const camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.08, 200);
 
-// Async Assets Boot
+// State
 let animaBundle: AnimaPackBundle;
 let world: WorldObjects;
 let previewCat: AnimatedCatHandle | null = null;
-let previewYaw = 0.45;
-const previewPos = new THREE.Vector3(0, 0, 2);
+let previewYaw = -Math.PI * 0.62;
+const previewPos = new THREE.Vector3(-1.2, 0, 0.0);
 
 let selectedStarter: BreedId = 'ragdoll';
 let selectedRecruit: BreedId = 'maine_coon';
@@ -149,31 +163,32 @@ const missions: MissionProgress = {
   recruitDone: false,
 };
 
-function renderBreedGrid(
+function renderMedallionGrid(
   containerId: string,
+  traitLineId: string,
   breedIds: BreedId[],
   selectedId: BreedId,
   onSelect: (id: BreedId) => void
 ) {
   const container = document.getElementById(containerId)!;
+  const traitLine = document.getElementById(traitLineId)!;
+  const selBreed = BREEDS[selectedId];
+  traitLine.textContent = `${selBreed.name} — ${selBreed.trait}`;
+
   container.innerHTML = '';
   breedIds.forEach((id) => {
     const b = BREEDS[id];
-    const card = document.createElement('div');
-    card.className = `breed-card ${id === selectedId ? 'selected' : ''}`;
-    card.innerHTML = `
-      <div class="breed-portrait">${getCatPortraitImg(id, b.name)}</div>
-      <div>
-        <h3>${b.name}</h3>
-        <div class="sub">${b.subtitle}</div>
-        <div class="trait">${b.trait}</div>
-      </div>
+    const btn = document.createElement('button');
+    btn.className = `medallion-btn ${id === selectedId ? 'selected' : ''}`;
+    btn.innerHTML = `
+      <div class="medallion-ring">${getCatPortraitImg(id, b.name)}</div>
+      <div class="medallion-ribbon">${b.name}</div>
     `;
-    card.onclick = () => {
+    btn.onclick = () => {
       onSelect(id);
-      renderBreedGrid(containerId, breedIds, id, onSelect);
+      renderMedallionGrid(containerId, traitLineId, breedIds, id, onSelect);
     };
-    container.appendChild(card);
+    container.appendChild(btn);
   });
 }
 
@@ -187,12 +202,12 @@ function updateStartPreviewCat(breedId: BreedId) {
 }
 
 function makeSelectionRing(): THREE.Mesh {
-  const geo = new THREE.RingGeometry(0.24, 0.3, 28);
+  const geo = new THREE.RingGeometry(0.36, 0.41, 28);
   geo.rotateX(-Math.PI / 2);
   const mat = new THREE.MeshBasicMaterial({
-    color: 0xf59e0b,
+    color: 0xfde68a,
     transparent: true,
-    opacity: 0.78,
+    opacity: 0.28,
     side: THREE.DoubleSide,
   });
   const m = new THREE.Mesh(geo, mat);
@@ -255,8 +270,9 @@ function updatePackBar() {
   bar.innerHTML = '';
   pack.forEach((cat, idx) => {
     const btn = document.createElement('button');
-    btn.className = `cat-chip ${idx === activeCatIndex ? 'active' : ''}`;
-    btn.innerHTML = `<span class="chip-ava">${getCatPortraitImg(cat.breed.id, cat.breed.name)}</span><span>${cat.breed.name}</span>`;
+    btn.className = `pack-portrait-btn ${idx === activeCatIndex ? 'active' : ''}`;
+    btn.title = cat.breed.name;
+    btn.innerHTML = getCatPortraitImg(cat.breed.id, cat.breed.name);
     btn.onclick = () => switchActiveCat(idx);
     bar.appendChild(btn);
   });
@@ -267,6 +283,17 @@ function updateMissionHUD() {
   if (missions.miceDone) document.getElementById('m-mice')!.classList.add('done');
   if (missions.milkmanDone) document.getElementById('m-milkman')!.classList.add('done');
   if (missions.recruitDone) document.getElementById('m-recruit')!.classList.add('done');
+
+  const summary = document.getElementById('quest-summary-text')!;
+  if (!missions.miceDone) {
+    summary.textContent = `Квест: Подвал (${missions.miceCleared}/6)`;
+  } else if (!missions.milkmanDone) {
+    summary.textContent = missions.hasBell ? 'Квест: Отдай колокольчик Мехмету' : 'Квест: Найди колокольчик';
+  } else if (!missions.recruitDone) {
+    summary.textContent = missions.hasFish ? 'Квест: Отдай рыбу бродяге' : 'Квест: Рыба с причала';
+  } else {
+    summary.textContent = 'Каракёй захвачен! (100%)';
+  }
 
   let pct = 0;
   pct += Math.round((missions.miceCleared / missions.miceTotal) * 35);
@@ -286,6 +313,10 @@ function updateMissionHUD() {
   }
 }
 
+document.getElementById('quest-toggle-btn')!.onclick = () => {
+  document.getElementById('quest-drawer')!.classList.toggle('hidden');
+};
+
 document.getElementById('start-btn')!.onclick = () => {
   if (!assetsReady) return;
   if (previewCat) {
@@ -297,7 +328,7 @@ document.getElementById('start-btn')!.onclick = () => {
   spawnCat(selectedStarter, previewPos.clone(), true);
   gameStarted = true;
   sfx.meow(540);
-  showToast('Добро пожаловать в Каракёй! Изучите квартал и помогите жителям.', 4000);
+  showToast('Добро пожаловать в Каракёй! Изучите улочки и помогите жителям.', 4000);
 };
 
 document.getElementById('victory-continue-btn')!.onclick = () => {
@@ -305,7 +336,9 @@ document.getElementById('victory-continue-btn')!.onclick = () => {
 };
 
 function openRecruitModal() {
-  renderBreedGrid('recruit-grid', RECRUIT_BREEDS, selectedRecruit, (id) => (selectedRecruit = id));
+  renderMedallionGrid('recruit-grid', 'recruit-trait-line', RECRUIT_BREEDS, selectedRecruit, (id) => {
+    selectedRecruit = id;
+  });
   document.getElementById('recruit-overlay')!.classList.remove('hidden');
 }
 
@@ -337,7 +370,7 @@ window.addEventListener('keyup', (e) => {
   keys[e.code] = false;
 });
 
-// Virtual Joystick (Multi-touch independent)
+// Virtual Joystick
 const joyZone = document.getElementById('joystick-zone')!;
 const joyKnob = document.getElementById('joystick-knob')!;
 let joyVec = { x: 0, y: 0 };
@@ -383,9 +416,9 @@ const resetJoy = (e: PointerEvent) => {
 joyZone.addEventListener('pointerup', resetJoy);
 joyZone.addEventListener('pointercancel', resetJoy);
 
-// Camera Orbit (or Start Preview Rotation)
-let camYaw = 0;
-let camPitch = 0.36;
+// Camera Orbit
+let camYaw = Math.PI / 2; // Start facing East down the sunlit alley toward Bosphorus!
+let camPitch = 0.16;
 let camDragId: number | null = null;
 let lastDragX = 0;
 let lastDragY = 0;
@@ -405,7 +438,7 @@ window.addEventListener('pointermove', (e) => {
       previewYaw += dx * 0.01;
     } else {
       camYaw -= dx * 0.007;
-      camPitch = Math.max(0.12, Math.min(1.05, camPitch + dy * 0.005));
+      camPitch = Math.max(0.1, Math.min(0.95, camPitch + dy * 0.005));
     }
   }
 });
@@ -417,7 +450,7 @@ function triggerJump() {
   if (!gameStarted || !pack[activeCatIndex]) return;
   const cat = pack[activeCatIndex];
   if (cat.onGround) {
-    const v0 = 7.4 * cat.breed.jumpMultiplier;
+    const v0 = 7.6 * cat.breed.jumpMultiplier;
     cat.velocity.y = v0;
     cat.onGround = false;
     cat.jumpElapsed = 0;
@@ -438,14 +471,14 @@ function attachCarriedItem(cat: CatEntity, item: 'bell' | 'fish') {
   cat.carriedMesh.clear();
   if (item === 'bell') {
     const b = new THREE.Mesh(
-      new THREE.ConeGeometry(0.1, 0.16, 10),
-      new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.85, roughness: 0.2 })
+      new THREE.ConeGeometry(0.12, 0.18, 10),
+      new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.7, roughness: 0.25 })
     );
     cat.carriedMesh.add(b);
   } else {
     const f = new THREE.Mesh(
-      new THREE.CapsuleGeometry(0.05, 0.16, 4, 8),
-      new THREE.MeshStandardMaterial({ color: 0x38bdf8, metalness: 0.45 })
+      new THREE.CapsuleGeometry(0.06, 0.18, 4, 8),
+      new THREE.MeshStandardMaterial({ color: 0x38bdf8, metalness: 0.3 })
     );
     f.rotation.z = Math.PI / 2;
     cat.carriedMesh.add(f);
@@ -476,8 +509,8 @@ function triggerPounce() {
   cat.pounceAnimTimer = 0.42;
   sfx.pounce();
   const forward = new THREE.Vector3(Math.sin(cat.rotationY), 0, Math.cos(cat.rotationY));
-  cat.velocity.x += forward.x * 4.2;
-  cat.velocity.z += forward.z * 4.2;
+  cat.velocity.x += forward.x * 4.4;
+  cat.velocity.z += forward.z * 4.4;
   if (cat.onGround) {
     cat.velocity.y = 3.2;
     cat.onGround = false;
@@ -500,6 +533,7 @@ function triggerPounce() {
       attachCarriedItem(cat, 'bell');
       sfx.chime();
       showToast('Колокольчик найден! Отнесите его молочнику Мехмету.', 3500);
+      updateMissionHUD();
       return;
     }
   }
@@ -525,6 +559,7 @@ function triggerPounce() {
       attachCarriedItem(cat, 'fish');
       sfx.chime();
       showToast('Свежая рыба взята! Отнесите её бродячей кошке у фонтана.', 3500);
+      updateMissionHUD();
       return;
     }
   }
@@ -579,7 +614,7 @@ document.getElementById('pack-mode-btn')!.onclick = () => {
 };
 
 function moveAndCollide(cat: CatEntity, dt: number, colliders: ColliderBox[]) {
-  const radius = 0.26;
+  const radius = 0.34;
   cat.velocity.y -= 20 * dt;
 
   cat.position.x += cat.velocity.x * dt;
@@ -590,7 +625,7 @@ function moveAndCollide(cat: CatEntity, dt: number, colliders: ColliderBox[]) {
       cat.position.z + radius > box.minZ &&
       cat.position.z - radius < box.maxZ &&
       cat.position.y < box.maxY - 0.15 &&
-      cat.position.y + 0.55 > box.minY
+      cat.position.y + 0.65 > box.minY
     ) {
       if (cat.velocity.x > 0) cat.position.x = box.minX - radius;
       else if (cat.velocity.x < 0) cat.position.x = box.maxX + radius;
@@ -605,18 +640,19 @@ function moveAndCollide(cat: CatEntity, dt: number, colliders: ColliderBox[]) {
       cat.position.z + radius > box.minZ &&
       cat.position.z - radius < box.maxZ &&
       cat.position.y < box.maxY - 0.15 &&
-      cat.position.y + 0.55 > box.minY
+      cat.position.y + 0.65 > box.minY
     ) {
       if (cat.velocity.z > 0) cat.position.z = box.minZ - radius;
       else if (cat.velocity.z < 0) cat.position.z = box.maxZ + radius;
     }
   }
 
-  cat.position.x = Math.max(-24, Math.min(27, cat.position.x));
-  cat.position.z = Math.max(-24, Math.min(24, cat.position.z));
+  // Expanded 120m x 120m boundaries (x: -56..34, z: -56..56)
+  cat.position.x = Math.max(-56, Math.min(34, cat.position.x));
+  cat.position.z = Math.max(-56, Math.min(56, cat.position.z));
 
-  if (cat.position.x > 21.1 && (cat.position.z < -3.0 || cat.position.z > 1.0)) {
-    cat.position.x = 21.1;
+  if (cat.position.x > 27.4 && (cat.position.z < -2.0 || cat.position.z > 2.0)) {
+    cat.position.x = 27.4;
   }
 
   cat.position.y += cat.velocity.y * dt;
@@ -655,32 +691,23 @@ function animate(now: number) {
   lastTime = now;
   const seconds = now / 1000;
 
-  // Slow day/night cycle (~15 min per full cycle)
+  // Slow atmospheric day/night cycle (~15 min full cycle)
   timeOfDay = (timeOfDay + dt * 0.0011) % 1;
   world.updateDayNight(timeOfDay);
 
-  const label = document.getElementById('time-label');
   const dialImg = document.getElementById('sundial-img') as HTMLImageElement | null;
-  if (label) {
-    if (timeOfDay > 0.28 && timeOfDay < 0.7) label.textContent = 'День';
-    else if (timeOfDay >= 0.7 && timeOfDay < 0.82) label.textContent = 'Закат';
-    else if (timeOfDay >= 0.18 && timeOfDay <= 0.28) label.textContent = 'Рассвет';
-    else label.textContent = 'Ночь';
-  }
   if (dialImg) {
-    // Rotate dial so Sun is on top at Noon (0.5) and Moon is on top at Midnight (0)
     dialImg.style.transform = `rotate(${(timeOfDay - 0.5) * 360}deg)`;
   }
 
-  // World ambiance animations
   const bob = Math.sin(now * 0.004) * 0.12;
-  world.cloudsGroup.rotation.y += dt * 0.005;
+  world.cloudsGroup.rotation.y += dt * 0.004;
   world.boatGroup.position.y = -0.15 + Math.sin(now * 0.0018) * 0.08;
   world.boatGroup.rotation.z = Math.sin(now * 0.0015) * 0.04;
   world.bellMesh.rotation.y += dt * 2;
-  world.bellMesh.position.y = 3.05 + bob;
+  world.bellMesh.position.y = 2.9 + bob;
   world.fishMesh.rotation.y += dt * 1.6;
-  world.fishMesh.position.y = 1.18 + bob * 0.5;
+  world.fishMesh.position.y = 1.25 + bob * 0.5;
   world.milkmanMarker.rotation.y += dt * 2;
   world.strayMarker.rotation.y += dt * 2;
 
@@ -700,7 +727,7 @@ function animate(now: number) {
       iy /= len;
     }
 
-    const baseSpeed = 5.4 * player.breed.speedMultiplier;
+    const baseSpeed = 5.8 * player.breed.speedMultiplier;
     if (len > 0.08) {
       const fwdX = Math.sin(camYaw);
       const fwdZ = Math.cos(camYaw);
@@ -727,22 +754,25 @@ function animate(now: number) {
     if (player.pounceAnimTimer > 0) player.pounceAnimTimer -= dt;
     moveAndCollide(player, dt, world.colliders);
 
-    // Update Camera before animal view culling
-    const camDist = 3.8;
+    // Cozy street-level hero camera framing the cat, alley facades, and Bosphorus sky
+    const camDist = 2.25;
     const targetCamPos = new THREE.Vector3(
       player.position.x - Math.sin(camYaw) * camDist * Math.cos(camPitch),
-      player.position.y + 0.75 + Math.sin(camPitch) * camDist,
+      player.position.y + 0.48 + Math.sin(camPitch) * camDist,
       player.position.z - Math.cos(camYaw) * camDist * Math.cos(camPitch)
     );
     camera.position.lerp(targetCamPos, Math.min(1, dt * 9));
     camTarget.lerp(
-      new THREE.Vector3(player.position.x, player.position.y + 0.36, player.position.z),
+      new THREE.Vector3(
+        player.position.x + Math.sin(camYaw) * 1.1,
+        player.position.y + 0.46,
+        player.position.z + Math.cos(camYaw) * 1.1
+      ),
       Math.min(1, dt * 11)
     );
     camera.lookAt(camTarget);
     animaBundle.view.update(camera);
 
-    // Update Player Animated Cat
     const pHandle = catHandles.get(player.id)!;
     pHandle.updatePose({
       seconds,
@@ -760,20 +790,19 @@ function animate(now: number) {
     player.ring.position.set(player.position.x, player.position.y + 0.02, player.position.z);
     if (player.carryingItem) {
       player.carriedMesh.position.set(
-        player.position.x + Math.sin(player.rotationY) * 0.38,
-        player.position.y + 0.34,
-        player.position.z + Math.cos(player.rotationY) * 0.38
+        player.position.x + Math.sin(player.rotationY) * 0.48,
+        player.position.y + 0.42,
+        player.position.z + Math.cos(player.rotationY) * 0.48
       );
       player.carriedMesh.rotation.y = player.rotationY;
     }
 
-    // Update AI Pack Members
     pack.forEach((cat, idx) => {
       if (idx === activeCatIndex) return;
       let target = new THREE.Vector3(
-        player.position.x - Math.sin(player.rotationY) * 1.3 + (idx % 2 === 0 ? 0.85 : -0.85),
+        player.position.x - Math.sin(player.rotationY) * 1.45 + (idx % 2 === 0 ? 0.95 : -0.95),
         player.position.y,
-        player.position.z - Math.cos(player.rotationY) * 1.3
+        player.position.z - Math.cos(player.rotationY) * 1.45
       );
 
       let nearestMouseIdx = -1;
@@ -790,15 +819,15 @@ function animate(now: number) {
         });
         if (nearestMouseIdx !== -1) {
           target = world.mice[nearestMouseIdx].position;
-          if (nearestDist < 1.0) catchMouse(nearestMouseIdx);
+          if (nearestDist < 1.1) catchMouse(nearestMouseIdx);
         }
       }
 
       const dx = target.x - cat.position.x;
       const dz = target.z - cat.position.z;
       const dist = Math.hypot(dx, dz);
-      if (dist > 0.6) {
-        const spd = Math.min(5.0 * cat.breed.speedMultiplier, dist * 2.2);
+      if (dist > 0.65) {
+        const spd = Math.min(5.4 * cat.breed.speedMultiplier, dist * 2.2);
         cat.velocity.x = (dx / dist) * spd;
         cat.velocity.z = (dz / dist) * spd;
         cat.rotationY = Math.atan2(dx, dz);
@@ -818,12 +847,11 @@ function animate(now: number) {
         onGround: cat.onGround,
         jumpPhase: 0,
         pounceActive: false,
-        sitIdle: dist <= 0.6,
+        sitIdle: dist <= 0.65,
         scale: cat.breed.scale,
       });
     });
 
-    // Update Mice logic & animaJS visuals
     world.mice.forEach((m) => {
       if (!m.alive) return;
       m.wanderTimer -= dt;
@@ -838,12 +866,11 @@ function animate(now: number) {
       const mSpd = distToPlayer < 4.5 ? 3.2 : 1.4;
       m.position.x += Math.sin(m.wanderAngle) * mSpd * dt;
       m.position.z += Math.cos(m.wanderAngle) * mSpd * dt;
-      m.position.x = Math.max(4.8, Math.min(15.2, m.position.x));
-      m.position.z = Math.max(-21.2, Math.min(-10.8, m.position.z));
+      m.position.x = Math.max(10.8, Math.min(20.2, m.position.x));
+      m.position.z = Math.max(-21.2, Math.min(-11.8, m.position.z));
     });
     world.updateMiceVisuals(seconds);
 
-    // Stray Cat by Fountain
     if (world.strayCatVisible) {
       world.strayCatHandle.updatePose({
         seconds,
@@ -861,7 +888,6 @@ function animate(now: number) {
       });
     }
 
-    // Minimap
     const minimapEl = document.getElementById('minimap') as HTMLCanvasElement | null;
     if (minimapEl) {
       drawGhibliMinimap(minimapEl, {
@@ -876,10 +902,10 @@ function animate(now: number) {
       });
     }
   } else if (previewCat) {
-    // Live 3D Start Showcase
-    if (camDragId === null) previewYaw += dt * 0.4;
-    camera.position.set(previewPos.x, previewPos.y + 0.72, previewPos.z + 1.55);
-    camera.lookAt(previewPos.x, previewPos.y + 0.28, previewPos.z);
+    // Showcase camera framing the cat above the bottom storybook bar down the Ghibli alley toward Bosphorus!
+    if (camDragId === null) previewYaw += dt * 0.28;
+    camera.position.set(previewPos.x - 2.35, previewPos.y + 0.74, previewPos.z + 0.14);
+    camera.lookAt(previewPos.x + 2.8, previewPos.y + 0.24, previewPos.z);
     animaBundle.view.update(camera);
     previewCat.updatePose({
       seconds,
@@ -893,7 +919,7 @@ function animate(now: number) {
       jumpPhase: 0,
       pounceActive: false,
       sitIdle: false,
-      scale: BREEDS[selectedStarter].scale * 1.15,
+      scale: BREEDS[selectedStarter].scale * 1.12,
     });
   }
 
@@ -913,7 +939,7 @@ async function boot() {
     assetsReady = true;
 
     updateStartPreviewCat(selectedStarter);
-    renderBreedGrid('starter-grid', STARTER_BREEDS, selectedStarter, (id) => {
+    renderMedallionGrid('starter-grid', 'selected-trait-line', STARTER_BREEDS, selectedStarter, (id) => {
       selectedStarter = id;
       updateStartPreviewCat(id);
     });
