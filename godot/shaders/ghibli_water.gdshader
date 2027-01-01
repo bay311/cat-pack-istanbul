@@ -1,24 +1,41 @@
 shader_type spatial;
 render_mode diffuse_toon, specular_disabled;
 
-uniform vec3 water_deep : source_color = vec3(0.08, 0.28, 0.48);
-uniform vec3 water_shallow : source_color = vec3(0.16, 0.48, 0.64);
-uniform vec3 foam_color : source_color = vec3(0.86, 0.92, 0.96);
+uniform vec3 water_deep : source_color = vec3(0.24, 0.37, 0.45);
+uniform vec3 water_shallow : source_color = vec3(0.35, 0.50, 0.57);
+uniform vec3 foam_color : source_color = vec3(0.76, 0.82, 0.84);
+
+varying vec3 wpos;
+
+float hash21(vec2 p) {
+	p = fract(p * vec2(123.34, 456.21));
+	p += dot(p, p + 34.45);
+	return fract(p.x * p.y);
+}
+
+float vnoise(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(
+		mix(hash21(i), hash21(i + vec2(1.0, 0.0)), f.x),
+		mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), f.x),
+		f.y
+	);
+}
 
 void vertex() {
-	float w = sin(VERTEX.x * 0.45 + TIME * 1.4) * 0.05 + cos(VERTEX.z * 0.55 - TIME * 1.1) * 0.04;
-	VERTEX.y += w;
+	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	VERTEX.y += sin(wpos.x * 0.35 + TIME * 1.1) * 0.025;
 }
 
 void fragment() {
-	vec2 uv1 = UV * vec2(22.0, 14.0) + vec2(TIME * 0.03, TIME * 0.02);
-	vec2 uv2 = UV * vec2(32.0, 22.0) - vec2(TIME * 0.025, -TIME * 0.03);
-	float r1 = sin(uv1.x * 6.28) * cos(uv1.y * 6.28);
-	float r2 = sin(uv2.x * 6.28 + 1.4) * sin(uv2.y * 6.28);
-	float ripple = (r1 + r2) * 0.5;
-	float sparkle = smoothstep(0.72, 0.88, ripple);
-	vec3 col = mix(water_deep, water_shallow, smoothstep(-0.35, 0.55, ripple));
-	col = mix(col, foam_color, sparkle * 0.48);
+	vec2 uv_a = vec2(wpos.x * 0.26 + TIME * 0.12, wpos.z * 0.68 - TIME * 0.06);
+	vec2 uv_b = vec2(wpos.x * 0.48 - TIME * 0.08, wpos.z * 1.25 + TIME * 0.05);
+	float n = vnoise(uv_a) * 0.65 + vnoise(uv_b) * 0.35;
+	vec3 col = mix(water_deep, water_shallow, smoothstep(0.32, 0.68, n));
+	float glints = smoothstep(0.78, 0.88, vnoise(uv_b * 1.5 + vec2(TIME * 0.18, 0.0)));
+	col = mix(col, foam_color, glints * 0.20);
 	ALBEDO = col;
-	ROUGHNESS = 0.35;
+	ROUGHNESS = 0.52;
 }
