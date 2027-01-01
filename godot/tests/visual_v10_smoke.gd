@@ -41,11 +41,37 @@ func _run() -> void:
 			review._pose(i)
 			if review.mode != i or not review.buttons[i].button_pressed:
 				push_error("View switch failed"); quit(1); return
-		if not review.flex_active or sk.get_bone_pose_rotation(sk.find_bone("fore.L.lower")).is_equal_approx(Quaternion.IDENTITY):
+		if not review.flex_active or review.animation.is_playing():
 			push_error("Flex pose not applied"); quit(1); return
+		# Reference positions measured from the actual Blender pose, converted
+		# Blender (x,y,z) -> Godot (x,z,-y). Checking the actual chain catches
+		# the absolute-quaternion bug that a nonidentity rotation cannot detect.
+		var expected := {
+			"fore.L.upper": Vector3(0.145, 0.85, 0.378),
+			"fore.L.lower": Vector3(0.145, 0.571013, 0.193904),
+			"fore.L.paw": Vector3(0.151, 0.255032, 0.509380),
+			"fore.R.upper": Vector3(-0.145, 0.85, 0.378),
+			"fore.R.lower": Vector3(-0.145, 0.54, 0.253),
+			"fore.R.paw": Vector3(-0.151, 0.135, 0.441)
+		}
+		for name in expected:
+			var actual := sk.get_bone_global_pose(sk.find_bone(name)).origin
+			if actual.distance_to(expected[name]) > 0.002:
+				push_error("Flex differs from Blender: "+name+" "+str(actual)); quit(1); return
+		# Re-layout and reselect must not accumulate rotations.
+		review._layout()
+		review._pose(4)
+		for name in expected:
+			if sk.get_bone_global_pose(sk.find_bone(name)).origin.distance_to(expected[name]) > 0.002:
+				push_error("Flex pose drift: "+name); quit(1); return
 		review._pose(0)
 		if review.flex_active or not review.animation.is_playing():
 			push_error("Idle not restored after flex"); quit(1); return
+		sk.force_update_all_bone_transforms()
+		for name in expected:
+			var i := sk.find_bone(name)
+			if not sk.get_bone_pose_rotation(i).is_equal_approx(sk.get_bone_rest(i).basis.get_rotation_quaternion()):
+				push_error("Limb not restored: "+name); quit(1); return
 		var bounds: Rect2 = review.bottom.get_global_rect()
 		if bounds.position.x < -1 or bounds.position.y < -1 or bounds.end.x > root.size.x + 1 or bounds.end.y > root.size.y + 1:
 			push_error("HUD overflow"); quit(1); return
@@ -57,5 +83,5 @@ func _run() -> void:
 	await process_frame
 	if street.cats.size() != 3 or street.cats[1].find_children("*","Skeleton3D",true,false)[0].get_bone_count() != 33:
 		push_error("Street hero rig missing"); quit(1); return
-	print("VISUAL_V10_SMOKE_OK, 33 bones, weighted skin, idle pose, four camera views, flex pose, street")
+	print("VISUAL_V10_SMOKE_OK, 33 bones, weighted skin, idle pose, four camera views, flex pose matches Blender, street")
 	quit(0)

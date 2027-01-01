@@ -264,7 +264,7 @@ func _build_hud() -> void:
 	stack.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(stack)
 	var title := Label.new()
-	title.text = "Cat Pack · v0.10"
+	title.text = "Cat Pack · v0.10.1"
 	title.add_theme_font_size_override("font_size",21)
 	stack.add_child(title)
 	stats = Label.new()

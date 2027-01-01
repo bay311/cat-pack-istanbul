@@ -29,3 +29,14 @@ Godot 4.8 headless smoke: passed (33 bones, skin bindings, imported elbow rest
 coordinates, idle, four camera views, Flex and return to idle, street scene,
 HUD at portrait/landscape/desktop). Runtime optimized mesh: 37,211 triangles.
 The dummy renderer prints null material diagnostics at disposal, as on v0.9.
+
+## v0.10.1 Flex hotfix
+
+Godot 4 pose quaternions are parent-local absolute orientations, while the
+Blender pose renderer applies a relative rotation. The v0.10 Flex button
+overwrote the imported rest orientation, sending the paw above the shoulder.
+Compose rest rotation with the relative delta instead. The smoke test now
+compares six global joint positions against the measured Blender pose
+(tolerance 0.002 m), checks repeated layout/selection and idle restoration.
+The mesh and source rig are unchanged; the residual shoulder skin fold is
+a separate art issue. Mobile visual performance still requires device testing.

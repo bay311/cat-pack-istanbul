@@ -103,7 +103,12 @@ func _set_flex(enabled: bool) -> void:
 	for data in [["fore.L.upper",0.20],["fore.L.lower",-0.55],["fore.L.paw",0.35]]:
 		var idx := skeleton.find_bone(data[0])
 		var axis := skeleton.get_bone_global_rest(idx).basis.inverse() * Vector3.RIGHT
-		skeleton.set_bone_pose_rotation(idx, Quaternion(axis.normalized(),float(data[1])))
+		# Godot pose rotation is an absolute parent-local orientation,
+		# not Blender's relative pose delta. Preserve imported rest rotation.
+		var rest_rotation := skeleton.get_bone_rest(idx).basis.get_rotation_quaternion()
+		var delta := Quaternion(axis.normalized(),float(data[1]))
+		skeleton.set_bone_pose_rotation(idx, (rest_rotation * delta).normalized())
+	skeleton.force_update_all_bone_transforms()
 	
 func _pose(index: int) -> void:
 	mode = index
@@ -180,7 +185,7 @@ func _build_hud() -> void:
 	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(col)
 	var title := Label.new()
-	title.text = "Tuxedo · v0.10"
+	title.text = "Tuxedo · v0.10.1"
 	title.add_theme_font_size_override("font_size",21)
 	col.add_child(title)
 	var sub := Label.new()
