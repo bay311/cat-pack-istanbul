@@ -1,11 +1,11 @@
 import * as THREE from 'three';
 import './style.css';
 import { BREEDS, RECRUIT_BREEDS, STARTER_BREEDS } from './breeds';
-import { buildCatMesh } from './catMesh';
-import { buildIstanbulWorld } from './world';
-import { BreedId, CatEntity, CatParts, ColliderBox, MissionProgress } from './types';
+import { AnimaPackBundle, AnimatedCatHandle, createAnimatedCat, loadAnimaPacks } from './animaCats';
+import { buildIstanbulWorld, WorldObjects } from './world';
+import { BreedId, CatEntity, ColliderBox, MissionProgress } from './types';
 import { sfx } from './audio';
-import { drawGhibliMinimap, getCatPortraitImg, GHIBLI_ICONS } from './ghibliUi';
+import { drawGhibliMinimap, getCatPortraitImg, UI_SPRITES } from './ghibliUi';
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
@@ -16,9 +16,15 @@ if ('serviceWorker' in navigator) {
 const app = document.getElementById('app')!;
 
 app.innerHTML = `
-  <div id="start-overlay" class="start-overlay">
+  <div id="loading-screen">
+    <div class="loader-spinner"></div>
+    <div style="font-size:18px;font-weight:700">Загружаем Стамбул и кошек…</div>
+    <div style="font-size:12px;opacity:0.8;font-family:sans-serif">Подготовка 3D-моделей и анимаций</div>
+  </div>
+
+  <div id="start-overlay" class="start-overlay hidden">
     <div class="start-header">
-      <div class="title-badge">Стамбул • Каракёй • 3D PoC</div>
+      <div class="title-badge">Стамбул • Каракёй • 3D</div>
       <h1>Когти Стамбула</h1>
     </div>
 
@@ -50,40 +56,38 @@ app.innerHTML = `
   <div id="hud" style="display:none">
     <div class="hud-top">
       <div class="hud-left-stack">
-        <div class="panel">
-          <div class="district-row">
-            <div id="sun-dial" class="sun-dial">☀️</div>
-            <div>
-              <div class="district-title">Каракёй: <span id="control-pct">0%</span></div>
-              <div class="progress-bar"><div id="control-fill" class="progress-fill"></div></div>
+        <div class="district-plaque-wrap">
+          <div class="district-plaque" style="background-image:url('${UI_SPRITES.plaque}')">
+            <div class="district-title">Каракёй: <span id="control-pct">0%</span></div>
+            <div class="progress-bar"><div id="control-fill" class="progress-fill"></div></div>
+            <div class="time-row">
+              <span id="time-label">День</span>
+              <button id="time-btn" class="mini-btn">⏩</button>
+              <button id="pack-mode-btn" class="mini-btn">Стая: За мной</button>
             </div>
           </div>
-          <div class="time-row">
-            <span id="time-label">День</span>
-            <button id="time-btn" class="mini-btn">⏩ Время</button>
-            <button id="pack-mode-btn" class="mini-btn">Стая: За мной</button>
-          </div>
+          <img id="sundial-img" class="sundial-sprite" src="${UI_SPRITES.sundial}" alt="Время суток" />
         </div>
         <div id="minimap-wrap"><canvas id="minimap" width="120" height="120"></canvas></div>
       </div>
 
-      <div class="panel missions-panel">
+      <div class="missions-scroll" style="background-image:url('${UI_SPRITES.scroll}')">
         <h4>Миссии района</h4>
-        <div id="m-mice" class="mission-item"><span class="mission-check"></span><span>Зачистить подвал от мышей <span class="nowrap">(<span id="mice-count">0</span>/6)</span></span></div>
-        <div id="m-milkman" class="mission-item"><span class="mission-check"></span><span>Помочь молочнику Мехмету (колокольчик на балконе)</span></div>
-        <div id="m-recruit" class="mission-item"><span class="mission-check"></span><span>Принести рыбу с причала кошке у фонтана</span></div>
+        <div id="m-mice" class="mission-item"><span class="mission-check"></span><span>Подвал от мышей <span class="nowrap">(<span id="mice-count">0</span>/6)</span></span></div>
+        <div id="m-milkman" class="mission-item"><span class="mission-check"></span><span>Колокольчик Мехмета (балкон)</span></div>
+        <div id="m-recruit" class="mission-item"><span class="mission-check"></span><span>Рыба с причала для бродяги</span></div>
       </div>
     </div>
 
-    <div id="pack-bar" class="pack-bar"></div>
+    <div id="pack-bar" class="pack-bar" style="background-image:url('${UI_SPRITES.plaque}')"></div>
 
     <div id="joystick-zone"><div id="joystick-knob"></div></div>
 
     <div class="actions-cluster">
-      <button id="btn-scent" class="act-btn">${GHIBLI_ICONS.scent}<span>Чутьё</span></button>
-      <button id="btn-meow" class="act-btn">${GHIBLI_ICONS.meow}<span>Мяу</span></button>
-      <button id="btn-pounce" class="act-btn primary">${GHIBLI_ICONS.pounce}<span>Цап!</span></button>
-      <button id="btn-jump" class="act-btn">${GHIBLI_ICONS.jump}<span>Прыжок</span></button>
+      <button id="btn-scent" class="sprite-btn"><img src="${UI_SPRITES.btnScent}" alt="Чутьё" /><span>ЧУТЬЁ</span></button>
+      <button id="btn-meow" class="sprite-btn"><img src="${UI_SPRITES.btnMeow}" alt="Мяу" /><span>МЯУ</span></button>
+      <button id="btn-pounce" class="sprite-btn"><img src="${UI_SPRITES.btnPounce}" alt="Цап!" /><span>ЦАП!</span></button>
+      <button id="btn-jump" class="sprite-btn"><img src="${UI_SPRITES.btnJump}" alt="Прыжок" /><span>ПРЫЖОК</span></button>
     </div>
   </div>
 
@@ -99,38 +103,51 @@ function showToast(msg: string, ms = 3000) {
   toastTimer = window.setTimeout(() => toastEl.classList.remove('show'), ms);
 }
 
-// Three.js Setup with ACES Filmic Tone Mapping
+// Renderer & Scene
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.1;
+renderer.toneMappingExposure = 1.05;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 app.prepend(renderer.domElement);
 
 const scene = new THREE.Scene();
-scene.fog = new THREE.FogExp2(0x60a5fa, 0.01);
+scene.fog = new THREE.FogExp2(0x88c9e8, 0.011);
 
-const camera = new THREE.PerspectiveCamera(54, window.innerWidth / window.innerHeight, 0.1, 160);
-const world = buildIstanbulWorld(scene);
+const camera = new THREE.PerspectiveCamera(52, window.innerWidth / window.innerHeight, 0.08, 160);
 
-// Live 3D Showcase Cat on Start Screen
-let previewCatParts: CatParts | null = null;
+// Async Assets Boot
+let animaBundle: AnimaPackBundle;
+let world: WorldObjects;
+let previewCat: AnimatedCatHandle | null = null;
 let previewYaw = 0.45;
 const previewPos = new THREE.Vector3(0, 0, 2);
 
-function updateStartPreviewCat(breedId: BreedId) {
-  if (previewCatParts) {
-    scene.remove(previewCatParts.root);
-  }
-  previewCatParts = buildCatMesh(BREEDS[breedId]);
-  previewCatParts.ring.visible = true;
-  previewCatParts.root.position.copy(previewPos);
-  previewCatParts.root.rotation.y = previewYaw;
-  scene.add(previewCatParts.root);
-}
+let selectedStarter: BreedId = 'ragdoll';
+let selectedRecruit: BreedId = 'maine_coon';
+
+const pack: CatEntity[] = [];
+const catHandles = new Map<string, AnimatedCatHandle>();
+let activeCatIndex = 0;
+let packMode: 'follow' | 'hunt' = 'follow';
+let timeOfDay = 0.48;
+let scentActive = false;
+let victoryShown = false;
+let gameStarted = false;
+let assetsReady = false;
+
+const missions: MissionProgress = {
+  miceCleared: 0,
+  miceTotal: 6,
+  miceDone: false,
+  hasBell: false,
+  milkmanDone: false,
+  hasFish: false,
+  recruitDone: false,
+};
 
 function renderBreedGrid(
   containerId: string,
@@ -160,51 +177,60 @@ function renderBreedGrid(
   });
 }
 
-let selectedStarter: BreedId = 'ragdoll';
-let selectedRecruit: BreedId = 'maine_coon';
-updateStartPreviewCat(selectedStarter);
-renderBreedGrid('starter-grid', STARTER_BREEDS, selectedStarter, (id) => {
-  selectedStarter = id;
-  updateStartPreviewCat(id);
-});
+function updateStartPreviewCat(breedId: BreedId) {
+  if (!assetsReady) return;
+  if (previewCat) {
+    previewCat.dispose();
+    previewCat = null;
+  }
+  previewCat = createAnimatedCat(scene, animaBundle, BREEDS[breedId]);
+}
 
-// Game State
-const pack: CatEntity[] = [];
-let activeCatIndex = 0;
-let packMode: 'follow' | 'hunt' = 'follow';
-let timeOfDay = 0.48;
-let scentActive = false;
-let victoryShown = false;
+function makeSelectionRing(): THREE.Mesh {
+  const geo = new THREE.RingGeometry(0.24, 0.3, 28);
+  geo.rotateX(-Math.PI / 2);
+  const mat = new THREE.MeshBasicMaterial({
+    color: 0xf59e0b,
+    transparent: true,
+    opacity: 0.78,
+    side: THREE.DoubleSide,
+  });
+  const m = new THREE.Mesh(geo, mat);
+  m.position.y = 0.02;
+  return m;
+}
 
-const missions: MissionProgress = {
-  miceCleared: 0,
-  miceTotal: world.mice.length,
-  miceDone: false,
-  hasBell: false,
-  milkmanDone: false,
-  hasFish: false,
-  recruitDone: false,
-};
-
-function spawnCat(breedId: BreedId, pos: THREE.Vector3, isPlayer: boolean, customName?: string): CatEntity {
+function spawnCat(breedId: BreedId, pos: THREE.Vector3, isPlayer: boolean): CatEntity {
   const breed = BREEDS[breedId];
-  const parts = buildCatMesh(breed);
-  parts.root.position.copy(pos);
-  parts.ring.visible = isPlayer;
-  scene.add(parts.root);
+  const handle = createAnimatedCat(scene, animaBundle, breed);
+  const ring = makeSelectionRing();
+  ring.visible = isPlayer;
+  ring.position.set(pos.x, pos.y + 0.02, pos.z);
+  scene.add(ring);
+
+  const carriedMesh = new THREE.Group();
+  scene.add(carriedMesh);
+
+  const id = `cat-${pack.length + 1}`;
+  catHandles.set(id, handle);
 
   const entity: CatEntity = {
-    id: `cat-${pack.length + 1}`,
-    name: customName || breed.name.split(' ')[1] || breed.name,
+    id,
+    name: breed.name,
     breed,
     isPlayer,
-    parts,
+    group: handle.group,
+    motion: handle.motion,
+    ring,
+    carriedMesh,
     position: pos.clone(),
     velocity: new THREE.Vector3(),
     rotationY: 0,
     onGround: true,
-    animTime: Math.random() * 10,
+    jumpElapsed: 0,
+    jumpDuration: 0.65,
     pounceCooldown: 0,
+    pounceAnimTimer: 0,
     carryingItem: null,
   };
   pack.push(entity);
@@ -216,7 +242,7 @@ function switchActiveCat(index: number) {
   if (index < 0 || index >= pack.length) return;
   pack.forEach((c, i) => {
     c.isPlayer = i === index;
-    c.parts.ring.visible = i === index;
+    c.ring.visible = i === index;
   });
   activeCatIndex = index;
   sfx.meow(460 + index * 70);
@@ -260,11 +286,11 @@ function updateMissionHUD() {
   }
 }
 
-let gameStarted = false;
 document.getElementById('start-btn')!.onclick = () => {
-  if (previewCatParts) {
-    scene.remove(previewCatParts.root);
-    previewCatParts = null;
+  if (!assetsReady) return;
+  if (previewCat) {
+    previewCat.dispose();
+    previewCat = null;
   }
   document.getElementById('start-overlay')!.classList.add('hidden');
   document.getElementById('hud')!.style.display = 'block';
@@ -285,13 +311,14 @@ function openRecruitModal() {
 
 document.getElementById('recruit-confirm-btn')!.onclick = () => {
   document.getElementById('recruit-overlay')!.classList.add('hidden');
-  world.strayCatGroup.visible = false;
+  world.strayCatVisible = false;
+  world.strayCatHandle.dispose();
   world.strayMarker.visible = false;
   const newCat = spawnCat(selectedRecruit, world.strayCatPos.clone(), false);
   missions.recruitDone = true;
   updateMissionHUD();
   sfx.chime();
-  showToast(`${newCat.breed.name} вступил(а) в вашу стаю! Переключайтесь внизу экрана.`, 4000);
+  showToast(`${newCat.breed.name} вступил(а) в стаю! Переключайтесь внизу экрана.`, 4000);
 };
 
 // Keyboard Input
@@ -358,7 +385,7 @@ joyZone.addEventListener('pointercancel', resetJoy);
 
 // Camera Orbit (or Start Preview Rotation)
 let camYaw = 0;
-let camPitch = 0.42;
+let camPitch = 0.36;
 let camDragId: number | null = null;
 let lastDragX = 0;
 let lastDragY = 0;
@@ -378,7 +405,7 @@ window.addEventListener('pointermove', (e) => {
       previewYaw += dx * 0.01;
     } else {
       camYaw -= dx * 0.007;
-      camPitch = Math.max(0.15, Math.min(1.05, camPitch + dy * 0.005));
+      camPitch = Math.max(0.12, Math.min(1.05, camPitch + dy * 0.005));
     }
   }
 });
@@ -386,13 +413,15 @@ window.addEventListener('pointerup', (e) => {
   if (e.pointerId === camDragId) camDragId = null;
 });
 
-// Actions
 function triggerJump() {
   if (!gameStarted || !pack[activeCatIndex]) return;
   const cat = pack[activeCatIndex];
   if (cat.onGround) {
-    cat.velocity.y = 7.4 * cat.breed.jumpMultiplier;
+    const v0 = 7.4 * cat.breed.jumpMultiplier;
+    cat.velocity.y = v0;
     cat.onGround = false;
+    cat.jumpElapsed = 0;
+    cat.jumpDuration = (2 * v0) / 20;
   }
 }
 
@@ -406,20 +435,20 @@ function triggerMeow() {
 
 function attachCarriedItem(cat: CatEntity, item: 'bell' | 'fish') {
   cat.carryingItem = item;
-  cat.parts.mouthSlot.clear();
+  cat.carriedMesh.clear();
   if (item === 'bell') {
     const b = new THREE.Mesh(
-      new THREE.ConeGeometry(0.12, 0.2, 10),
+      new THREE.ConeGeometry(0.1, 0.16, 10),
       new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.85, roughness: 0.2 })
     );
-    cat.parts.mouthSlot.add(b);
+    cat.carriedMesh.add(b);
   } else {
     const f = new THREE.Mesh(
-      new THREE.CapsuleGeometry(0.06, 0.2, 4, 8),
+      new THREE.CapsuleGeometry(0.05, 0.16, 4, 8),
       new THREE.MeshStandardMaterial({ color: 0x38bdf8, metalness: 0.45 })
     );
     f.rotation.z = Math.PI / 2;
-    cat.parts.mouthSlot.add(f);
+    cat.carriedMesh.add(f);
   }
 }
 
@@ -427,7 +456,6 @@ function catchMouse(mouseIndex: number) {
   const m = world.mice[mouseIndex];
   if (!m.alive) return;
   m.alive = false;
-  m.mesh.visible = false;
   missions.miceCleared++;
   sfx.chime();
   if (missions.miceCleared >= missions.miceTotal) {
@@ -444,12 +472,18 @@ function triggerPounce() {
   const cat = pack[activeCatIndex];
   if (cat.pounceCooldown > 0) return;
 
-  cat.pounceCooldown = 0.45;
+  cat.pounceCooldown = 0.48;
+  cat.pounceAnimTimer = 0.42;
   sfx.pounce();
   const forward = new THREE.Vector3(Math.sin(cat.rotationY), 0, Math.cos(cat.rotationY));
-  cat.velocity.x += forward.x * 4.5;
-  cat.velocity.z += forward.z * 4.5;
-  if (cat.onGround) cat.velocity.y = 2.6;
+  cat.velocity.x += forward.x * 4.2;
+  cat.velocity.z += forward.z * 4.2;
+  if (cat.onGround) {
+    cat.velocity.y = 3.2;
+    cat.onGround = false;
+    cat.jumpElapsed = 0;
+    cat.jumpDuration = 0.36;
+  }
 
   for (let i = 0; i < world.mice.length; i++) {
     const m = world.mice[i];
@@ -474,7 +508,7 @@ function triggerPounce() {
     missions.hasBell = false;
     missions.milkmanDone = true;
     cat.carryingItem = null;
-    cat.parts.mouthSlot.clear();
+    cat.carriedMesh.clear();
     world.milkmanMarker.visible = false;
     world.scentTrailGroup.visible = false;
     scentActive = false;
@@ -498,7 +532,7 @@ function triggerPounce() {
   if (missions.hasFish && !missions.recruitDone && cat.position.distanceTo(world.strayCatPos) < 2.8) {
     missions.hasFish = false;
     cat.carryingItem = null;
-    cat.parts.mouthSlot.clear();
+    cat.carriedMesh.clear();
     openRecruitModal();
     return;
   }
@@ -512,7 +546,6 @@ function triggerPounce() {
   }
 }
 
-// Bind Multi-Touch Action Buttons via pointerdown for simultaneous joystick + jump!
 function bindTouchAction(id: string, fn: () => void) {
   const el = document.getElementById(id)!;
   el.addEventListener('pointerdown', (e) => {
@@ -531,10 +564,12 @@ bindTouchAction('btn-scent', () => {
   showToast(scentActive ? 'Кошачье чутьё включено (след к колокольчику)' : 'Чутьё выключено', 2000);
 });
 
-document.getElementById('time-btn')!.onclick = () => {
+const advanceTime = () => {
   timeOfDay = (timeOfDay + 0.25) % 1;
   showToast('Время суток изменено', 1200);
 };
+document.getElementById('time-btn')!.onclick = advanceTime;
+document.getElementById('sundial-img')!.onclick = advanceTime;
 
 document.getElementById('pack-mode-btn')!.onclick = () => {
   packMode = packMode === 'follow' ? 'hunt' : 'follow';
@@ -543,9 +578,8 @@ document.getElementById('pack-mode-btn')!.onclick = () => {
   showToast(packMode === 'hunt' ? 'Стая перешла в режим охоты!' : 'Стая следует за вами.');
 };
 
-// Collision & Ground Resolution
 function moveAndCollide(cat: CatEntity, dt: number, colliders: ColliderBox[]) {
-  const radius = 0.32;
+  const radius = 0.26;
   cat.velocity.y -= 20 * dt;
 
   cat.position.x += cat.velocity.x * dt;
@@ -556,7 +590,7 @@ function moveAndCollide(cat: CatEntity, dt: number, colliders: ColliderBox[]) {
       cat.position.z + radius > box.minZ &&
       cat.position.z - radius < box.maxZ &&
       cat.position.y < box.maxY - 0.15 &&
-      cat.position.y + 0.7 > box.minY
+      cat.position.y + 0.55 > box.minY
     ) {
       if (cat.velocity.x > 0) cat.position.x = box.minX - radius;
       else if (cat.velocity.x < 0) cat.position.x = box.maxX + radius;
@@ -571,7 +605,7 @@ function moveAndCollide(cat: CatEntity, dt: number, colliders: ColliderBox[]) {
       cat.position.z + radius > box.minZ &&
       cat.position.z - radius < box.maxZ &&
       cat.position.y < box.maxY - 0.15 &&
-      cat.position.y + 0.7 > box.minY
+      cat.position.y + 0.55 > box.minY
     ) {
       if (cat.velocity.z > 0) cat.position.z = box.minZ - radius;
       else if (cat.velocity.z < 0) cat.position.z = box.maxZ + radius;
@@ -581,8 +615,8 @@ function moveAndCollide(cat: CatEntity, dt: number, colliders: ColliderBox[]) {
   cat.position.x = Math.max(-24, Math.min(27, cat.position.x));
   cat.position.z = Math.max(-24, Math.min(24, cat.position.z));
 
-  if (cat.position.x > 21.8 && (cat.position.z < -3.1 || cat.position.z > 1.1)) {
-    cat.position.x = 21.8;
+  if (cat.position.x > 21.1 && (cat.position.z < -3.0 || cat.position.z > 1.0)) {
+    cat.position.x = 21.1;
   }
 
   cat.position.y += cat.velocity.y * dt;
@@ -606,87 +640,49 @@ function moveAndCollide(cat: CatEntity, dt: number, colliders: ColliderBox[]) {
     cat.onGround = true;
   } else {
     cat.onGround = false;
+    cat.jumpElapsed += dt;
   }
 }
 
-function animateCatParts(parts: CatParts, animTime: number, speed: number, onGround: boolean) {
-  const swing = Math.min(1, speed / 4) * 0.65;
-  parts.legFL.rotation.x = Math.sin(animTime) * swing;
-  parts.legBR.rotation.x = Math.sin(animTime) * swing;
-  parts.legFR.rotation.x = -Math.sin(animTime) * swing;
-  parts.legBL.rotation.x = -Math.sin(animTime) * swing;
-
-  parts.tailSegments.forEach((seg, idx) => {
-    seg.rotation.z = Math.sin(animTime * 0.7 - idx * 0.55) * (0.14 + idx * 0.08);
-  });
-  parts.head.rotation.x = onGround ? Math.sin(animTime * 0.5) * 0.04 : -0.2;
-}
-
-// Main Loop
 let lastTime = performance.now();
 const camTarget = new THREE.Vector3();
 
 function animate(now: number) {
   requestAnimationFrame(animate);
+  if (!assetsReady) return;
+
   const dt = Math.min(0.05, (now - lastTime) / 1000);
   lastTime = now;
+  const seconds = now / 1000;
 
-  // Slow, atmospheric day/night cycle (~15 minutes for a full 24h cycle)
+  // Slow day/night cycle (~15 min per full cycle)
   timeOfDay = (timeOfDay + dt * 0.0011) % 1;
   world.updateDayNight(timeOfDay);
 
   const label = document.getElementById('time-label');
-  const sunDial = document.getElementById('sun-dial');
-  if (label && sunDial) {
-    if (timeOfDay > 0.28 && timeOfDay < 0.7) {
-      label.textContent = 'День';
-      sunDial.textContent = '☀️';
-      sunDial.style.background = 'linear-gradient(180deg, #bae6fd 65%, #fde68a 100%)';
-    } else if (timeOfDay >= 0.7 && timeOfDay < 0.82) {
-      label.textContent = 'Закат';
-      sunDial.textContent = '🌅';
-      sunDial.style.background = 'linear-gradient(180deg, #fdba74 50%, #7c2d12 100%)';
-    } else if (timeOfDay >= 0.18 && timeOfDay <= 0.28) {
-      label.textContent = 'Рассвет';
-      sunDial.textContent = '🌄';
-      sunDial.style.background = 'linear-gradient(180deg, #fed7aa 50%, #38bdf8 100%)';
-    } else {
-      label.textContent = 'Ночь';
-      sunDial.textContent = '🌙';
-      sunDial.style.background = 'linear-gradient(180deg, #0f172a 60%, #312e81 100%)';
-    }
+  const dialImg = document.getElementById('sundial-img') as HTMLImageElement | null;
+  if (label) {
+    if (timeOfDay > 0.28 && timeOfDay < 0.7) label.textContent = 'День';
+    else if (timeOfDay >= 0.7 && timeOfDay < 0.82) label.textContent = 'Закат';
+    else if (timeOfDay >= 0.18 && timeOfDay <= 0.28) label.textContent = 'Рассвет';
+    else label.textContent = 'Ночь';
+  }
+  if (dialImg) {
+    // Rotate dial so Sun is on top at Noon (0.5) and Moon is on top at Midnight (0)
+    dialImg.style.transform = `rotate(${(timeOfDay - 0.5) * 360}deg)`;
   }
 
-  // Gentle boat bobbing, clouds drift, pollen motes & collectibles rotation
+  // World ambiance animations
   const bob = Math.sin(now * 0.004) * 0.12;
-  world.cloudsGroup.rotation.y += dt * 0.006;
-  world.motes.rotation.y += dt * 0.025;
-  world.motes.position.y = Math.sin(now * 0.001) * 0.25;
-  world.boatGroup.position.y = -0.05 + Math.sin(now * 0.0018) * 0.08;
+  world.cloudsGroup.rotation.y += dt * 0.005;
+  world.boatGroup.position.y = -0.15 + Math.sin(now * 0.0018) * 0.08;
   world.boatGroup.rotation.z = Math.sin(now * 0.0015) * 0.04;
   world.bellMesh.rotation.y += dt * 2;
-  world.bellMesh.position.y = 3.55 + bob;
+  world.bellMesh.position.y = 3.05 + bob;
   world.fishMesh.rotation.y += dt * 1.6;
-  world.fishMesh.position.y = 1.08 + bob * 0.5;
+  world.fishMesh.position.y = 1.18 + bob * 0.5;
   world.milkmanMarker.rotation.y += dt * 2;
   world.strayMarker.rotation.y += dt * 2;
-
-  if (gameStarted && pack.length > 0) {
-    const minimapEl = document.getElementById('minimap') as HTMLCanvasElement | null;
-    if (minimapEl) {
-      const p = pack[activeCatIndex];
-      drawGhibliMinimap(minimapEl, {
-        playerX: p.position.x,
-        playerZ: p.position.z,
-        playerYaw: p.rotationY,
-        milkmanDone: missions.milkmanDone,
-        miceDone: missions.miceDone,
-        recruitDone: missions.recruitDone,
-        hasBell: missions.hasBell,
-        hasFish: missions.hasFish,
-      });
-    }
-  }
 
   if (gameStarted && pack.length > 0) {
     const player = pack[activeCatIndex];
@@ -704,12 +700,8 @@ function animate(now: number) {
       iy /= len;
     }
 
-    const baseSpeed = 6.2 * player.breed.speedMultiplier;
+    const baseSpeed = 5.4 * player.breed.speedMultiplier;
     if (len > 0.08) {
-      // Camera-relative movement:
-      // Camera is at player - camForward * dist, looking toward +camForward.
-      // camForward = (sin(camYaw), cos(camYaw))
-      // camRight = cross(camForward, up) = (-cos(camYaw), sin(camYaw))
       const fwdX = Math.sin(camYaw);
       const fwdZ = Math.cos(camYaw);
       const rightX = -Math.cos(camYaw);
@@ -732,19 +724,56 @@ function animate(now: number) {
     }
 
     if (player.pounceCooldown > 0) player.pounceCooldown -= dt;
+    if (player.pounceAnimTimer > 0) player.pounceAnimTimer -= dt;
     moveAndCollide(player, dt, world.colliders);
-    player.animTime += dt * (2.5 + Math.hypot(player.velocity.x, player.velocity.z) * 2.2);
-    animateCatParts(player.parts, player.animTime, Math.hypot(player.velocity.x, player.velocity.z), player.onGround);
-    player.parts.root.position.copy(player.position);
-    player.parts.root.rotation.y = player.rotationY;
 
-    // AI Pack Members
+    // Update Camera before animal view culling
+    const camDist = 3.8;
+    const targetCamPos = new THREE.Vector3(
+      player.position.x - Math.sin(camYaw) * camDist * Math.cos(camPitch),
+      player.position.y + 0.75 + Math.sin(camPitch) * camDist,
+      player.position.z - Math.cos(camYaw) * camDist * Math.cos(camPitch)
+    );
+    camera.position.lerp(targetCamPos, Math.min(1, dt * 9));
+    camTarget.lerp(
+      new THREE.Vector3(player.position.x, player.position.y + 0.36, player.position.z),
+      Math.min(1, dt * 11)
+    );
+    camera.lookAt(camTarget);
+    animaBundle.view.update(camera);
+
+    // Update Player Animated Cat
+    const pHandle = catHandles.get(player.id)!;
+    pHandle.updatePose({
+      seconds,
+      x: player.position.x,
+      y: player.position.y,
+      z: player.position.z,
+      vx: player.velocity.x,
+      vz: player.velocity.z,
+      rotationY: player.rotationY,
+      onGround: player.onGround,
+      jumpPhase: player.jumpDuration > 0 ? player.jumpElapsed / player.jumpDuration : 0,
+      pounceActive: player.pounceAnimTimer > 0,
+      scale: player.breed.scale,
+    });
+    player.ring.position.set(player.position.x, player.position.y + 0.02, player.position.z);
+    if (player.carryingItem) {
+      player.carriedMesh.position.set(
+        player.position.x + Math.sin(player.rotationY) * 0.38,
+        player.position.y + 0.34,
+        player.position.z + Math.cos(player.rotationY) * 0.38
+      );
+      player.carriedMesh.rotation.y = player.rotationY;
+    }
+
+    // Update AI Pack Members
     pack.forEach((cat, idx) => {
       if (idx === activeCatIndex) return;
       let target = new THREE.Vector3(
-        player.position.x - Math.sin(player.rotationY) * 1.6 + (idx % 2 === 0 ? 1.1 : -1.1),
+        player.position.x - Math.sin(player.rotationY) * 1.3 + (idx % 2 === 0 ? 0.85 : -0.85),
         player.position.y,
-        player.position.z - Math.cos(player.rotationY) * 1.6
+        player.position.z - Math.cos(player.rotationY) * 1.3
       );
 
       let nearestMouseIdx = -1;
@@ -761,15 +790,15 @@ function animate(now: number) {
         });
         if (nearestMouseIdx !== -1) {
           target = world.mice[nearestMouseIdx].position;
-          if (nearestDist < 1.1) catchMouse(nearestMouseIdx);
+          if (nearestDist < 1.0) catchMouse(nearestMouseIdx);
         }
       }
 
       const dx = target.x - cat.position.x;
       const dz = target.z - cat.position.z;
       const dist = Math.hypot(dx, dz);
-      if (dist > 0.65) {
-        const spd = Math.min(5.8 * cat.breed.speedMultiplier, dist * 2.2);
+      if (dist > 0.6) {
+        const spd = Math.min(5.0 * cat.breed.speedMultiplier, dist * 2.2);
         cat.velocity.x = (dx / dist) * spd;
         cat.velocity.z = (dz / dist) * spd;
         cat.rotationY = Math.atan2(dx, dz);
@@ -778,14 +807,23 @@ function animate(now: number) {
         cat.velocity.z *= 0.75;
       }
       moveAndCollide(cat, dt, world.colliders);
-      const spd = Math.hypot(cat.velocity.x, cat.velocity.z);
-      cat.animTime += dt * (2.5 + spd * 2.2);
-      animateCatParts(cat.parts, cat.animTime, spd, cat.onGround);
-      cat.parts.root.position.copy(cat.position);
-      cat.parts.root.rotation.y = cat.rotationY;
+      catHandles.get(cat.id)!.updatePose({
+        seconds: seconds + idx * 1.7,
+        x: cat.position.x,
+        y: cat.position.y,
+        z: cat.position.z,
+        vx: cat.velocity.x,
+        vz: cat.velocity.z,
+        rotationY: cat.rotationY,
+        onGround: cat.onGround,
+        jumpPhase: 0,
+        pounceActive: false,
+        sitIdle: dist <= 0.6,
+        scale: cat.breed.scale,
+      });
     });
 
-    // Update Mice
+    // Update Mice logic & animaJS visuals
     world.mice.forEach((m) => {
       if (!m.alive) return;
       m.wanderTimer -= dt;
@@ -797,32 +835,66 @@ function animate(now: number) {
         m.wanderAngle += (Math.random() - 0.5) * 2.2;
         m.wanderTimer = 1 + Math.random() * 1.5;
       }
-      const mSpd = distToPlayer < 4.5 ? 3.5 : 1.5;
+      const mSpd = distToPlayer < 4.5 ? 3.2 : 1.4;
       m.position.x += Math.sin(m.wanderAngle) * mSpd * dt;
       m.position.z += Math.cos(m.wanderAngle) * mSpd * dt;
       m.position.x = Math.max(4.8, Math.min(15.2, m.position.x));
       m.position.z = Math.max(-21.2, Math.min(-10.8, m.position.z));
-      m.mesh.position.copy(m.position);
-      m.mesh.rotation.y = m.wanderAngle;
     });
+    world.updateMiceVisuals(seconds);
 
-    // Third-person camera follow
-    const camDist = 6.2;
-    const targetCamPos = new THREE.Vector3(
-      player.position.x - Math.sin(camYaw) * camDist * Math.cos(camPitch),
-      player.position.y + 1.2 + Math.sin(camPitch) * camDist,
-      player.position.z - Math.cos(camYaw) * camDist * Math.cos(camPitch)
-    );
-    camera.position.lerp(targetCamPos, Math.min(1, dt * 8));
-    camTarget.lerp(new THREE.Vector3(player.position.x, player.position.y + 0.65, player.position.z), Math.min(1, dt * 10));
-    camera.lookAt(camTarget);
-  } else if (previewCatParts) {
-    // Live 3D Showcase Camera on Start Screen
-    if (camDragId === null) previewYaw += dt * 0.45;
-    previewCatParts.root.rotation.y = previewYaw;
-    animateCatParts(previewCatParts, now * 0.003, 0, true);
-    camera.position.set(previewPos.x, previewPos.y + 1.05, previewPos.z + 2.35);
-    camera.lookAt(previewPos.x, previewPos.y + 0.42, previewPos.z);
+    // Stray Cat by Fountain
+    if (world.strayCatVisible) {
+      world.strayCatHandle.updatePose({
+        seconds,
+        x: world.strayCatPos.x,
+        y: world.strayCatPos.y,
+        z: world.strayCatPos.z,
+        vx: 0,
+        vz: 0,
+        rotationY: -Math.PI / 3,
+        onGround: true,
+        jumpPhase: 0,
+        pounceActive: false,
+        sitIdle: true,
+        scale: BREEDS.calico.scale,
+      });
+    }
+
+    // Minimap
+    const minimapEl = document.getElementById('minimap') as HTMLCanvasElement | null;
+    if (minimapEl) {
+      drawGhibliMinimap(minimapEl, {
+        playerX: player.position.x,
+        playerZ: player.position.z,
+        playerYaw: player.rotationY,
+        milkmanDone: missions.milkmanDone,
+        miceDone: missions.miceDone,
+        recruitDone: missions.recruitDone,
+        hasBell: missions.hasBell,
+        hasFish: missions.hasFish,
+      });
+    }
+  } else if (previewCat) {
+    // Live 3D Start Showcase
+    if (camDragId === null) previewYaw += dt * 0.4;
+    camera.position.set(previewPos.x, previewPos.y + 0.72, previewPos.z + 1.55);
+    camera.lookAt(previewPos.x, previewPos.y + 0.28, previewPos.z);
+    animaBundle.view.update(camera);
+    previewCat.updatePose({
+      seconds,
+      x: previewPos.x,
+      y: previewPos.y,
+      z: previewPos.z,
+      vx: 0,
+      vz: 0,
+      rotationY: previewYaw,
+      onGround: true,
+      jumpPhase: 0,
+      pounceActive: false,
+      sitIdle: false,
+      scale: BREEDS[selectedStarter].scale * 1.15,
+    });
   }
 
   renderer.render(scene, camera);
@@ -834,4 +906,26 @@ window.addEventListener('resize', () => {
   renderer.setSize(window.innerWidth, window.innerHeight);
 });
 
+async function boot() {
+  try {
+    animaBundle = await loadAnimaPacks();
+    world = await buildIstanbulWorld(scene, animaBundle);
+    assetsReady = true;
+
+    updateStartPreviewCat(selectedStarter);
+    renderBreedGrid('starter-grid', STARTER_BREEDS, selectedStarter, (id) => {
+      selectedStarter = id;
+      updateStartPreviewCat(id);
+    });
+
+    document.getElementById('loading-screen')!.classList.add('hidden');
+    document.getElementById('start-overlay')!.classList.remove('hidden');
+  } catch (err) {
+    console.error('Boot error:', err);
+    document.getElementById('loading-screen')!.innerHTML =
+      '<div style="color:#fca5a5;font-size:16px">Ошибка загрузки 3D-моделей. Обновите страницу.</div>';
+  }
+}
+
+boot();
 requestAnimationFrame(animate);

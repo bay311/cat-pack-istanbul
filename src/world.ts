@@ -1,28 +1,27 @@
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { ColliderBox, MouseEntity } from './types';
-import { buildCatMesh } from './catMesh';
+import { AnimaPackBundle, AnimatedCatHandle, createAnimatedCat } from './animaCats';
 import { BREEDS } from './breeds';
-import { addInkOutline, createToonMaterial } from './toon';
+import { makeAnimalGroup, makeAnimalMotion, makeSurface } from '../vendor/animajs/src/index.js';
 
 export interface WorldObjects {
   colliders: ColliderBox[];
   mice: MouseEntity[];
+  updateMiceVisuals: (seconds: number) => void;
   bellMesh: THREE.Group;
   fishMesh: THREE.Group;
   scentTrailGroup: THREE.Group;
   milkmanPos: THREE.Vector3;
   milkmanMarker: THREE.Mesh;
   strayCatPos: THREE.Vector3;
-  strayCatGroup: THREE.Group;
+  strayCatHandle: AnimatedCatHandle;
+  strayCatVisible: boolean;
   strayMarker: THREE.Mesh;
   waterMesh: THREE.Mesh;
   boatGroup: THREE.Group;
   cloudsGroup: THREE.Group;
-  motes: THREE.Points;
   lampLights: THREE.PointLight[];
-  lampBulbs: THREE.Mesh[];
-  stringBulbs: THREE.Mesh[];
-  windowMaterials: THREE.MeshToonMaterial[];
   sunLight: THREE.DirectionalLight;
   hemiLight: THREE.HemisphereLight;
   sunDisc: THREE.Mesh;
@@ -30,200 +29,117 @@ export interface WorldObjects {
   updateDayNight: (t: number) => void;
 }
 
-function createCobbleTexture(): THREE.CanvasTexture {
+function createCobbleTextures(): { map: THREE.CanvasTexture; bump: THREE.CanvasTexture } {
   const c = document.createElement('canvas');
   c.width = 512;
   c.height = 512;
   const ctx = c.getContext('2d')!;
 
-  // Warm sunlit sandy mortar
-  ctx.fillStyle = '#a89376';
-  ctx.fillRect(0, 0, 512, 512);
+  const b = document.createElement('canvas');
+  b.width = 512;
+  b.height = 512;
+  const bCtx = b.getContext('2d')!;
 
-  const colors = ['#d9c7ad', '#cbb496', '#e0d1b8', '#bfa98d', '#d3be9f'];
+  ctx.fillStyle = '#8b775f';
+  ctx.fillRect(0, 0, 512, 512);
+  bCtx.fillStyle = '#222';
+  bCtx.fillRect(0, 0, 512, 512);
+
+  const colors = ['#c9b59a', '#bda689', '#d2c0a5', '#b09a7d', '#c5b093'];
   for (let y = 0; y < 512; y += 32) {
     const offset = (y / 32) % 2 === 0 ? 0 : 16;
     for (let x = -16; x < 512; x += 32) {
       ctx.fillStyle = colors[Math.floor(Math.random() * colors.length)];
-      ctx.strokeStyle = '#7c654d';
-      ctx.lineWidth = 1.6;
+      ctx.strokeStyle = '#6c5a46';
+      ctx.lineWidth = 1.5;
       ctx.beginPath();
-      ctx.roundRect(x + offset + 2.5, y + 2.5, 27, 27, 6);
+      ctx.roundRect(x + offset + 2, y + 2, 28, 28, 6);
       ctx.fill();
       ctx.stroke();
 
-      // Tiny painterly highlight stroke on top edge
-      ctx.fillStyle = 'rgba(255,250,235,0.35)';
-      ctx.fillRect(x + offset + 6, y + 5, 18, 3);
+      bCtx.fillStyle = `rgb(${165 + Math.random() * 55},${165 + Math.random() * 55},${165 + Math.random() * 55})`;
+      bCtx.beginPath();
+      bCtx.roundRect(x + offset + 2, y + 2, 28, 28, 6);
+      bCtx.fill();
     }
-  }
-
-  // Occasional moss specks
-  for (let i = 0; i < 60; i++) {
-    ctx.fillStyle = 'rgba(104, 142, 72, 0.35)';
-    ctx.beginPath();
-    ctx.arc(Math.random() * 512, Math.random() * 512, 2 + Math.random() * 4, 0, Math.PI * 2);
-    ctx.fill();
   }
 
   const map = new THREE.CanvasTexture(c);
   map.wrapS = THREE.RepeatWrapping;
   map.wrapT = THREE.RepeatWrapping;
-  map.repeat.set(14, 14);
+  map.repeat.set(16, 16);
   map.colorSpace = THREE.SRGBColorSpace;
-  return map;
+
+  const bump = new THREE.CanvasTexture(b);
+  bump.wrapS = THREE.RepeatWrapping;
+  bump.wrapT = THREE.RepeatWrapping;
+  bump.repeat.set(16, 16);
+
+  return { map, bump };
 }
 
-function createPlasterTexture(baseHex: string): THREE.CanvasTexture {
-  const c = document.createElement('canvas');
-  c.width = 256;
-  c.height = 256;
-  const ctx = c.getContext('2d')!;
-  ctx.fillStyle = baseHex;
-  ctx.fillRect(0, 0, 256, 256);
-  // Soft watercolor washes
-  for (let i = 0; i < 45; i++) {
-    ctx.fillStyle = Math.random() > 0.5 ? 'rgba(255,248,230,0.12)' : 'rgba(130,85,50,0.08)';
-    ctx.beginPath();
-    ctx.arc(Math.random() * 256, Math.random() * 256, 18 + Math.random() * 34, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  const tex = new THREE.CanvasTexture(c);
-  tex.wrapS = THREE.RepeatWrapping;
-  tex.wrapT = THREE.RepeatWrapping;
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
-}
-
-function createRoofTileTexture(): THREE.CanvasTexture {
-  const c = document.createElement('canvas');
-  c.width = 256;
-  c.height = 256;
-  const ctx = c.getContext('2d')!;
-  ctx.fillStyle = '#b9552c';
-  ctx.fillRect(0, 0, 256, 256);
-  for (let y = 0; y < 256; y += 24) {
-    for (let x = 0; x < 256; x += 28) {
-      ctx.fillStyle = (x + y) % 56 === 0 ? '#cc6638' : '#b24f29';
-      ctx.strokeStyle = '#6b2a14';
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.roundRect(x + 1, y + 1, 26, 22, 6);
-      ctx.fill();
-      ctx.stroke();
+function normalizeModel(
+  root: THREE.Object3D,
+  targetHeight: number,
+  targetByMaxAxis = false
+): THREE.Group {
+  const wrapper = new THREE.Group();
+  const clone = root.clone(true);
+  clone.traverse((obj) => {
+    if ((obj as THREE.Mesh).isMesh) {
+      const m = obj as THREE.Mesh;
+      m.castShadow = true;
+      m.receiveShadow = true;
     }
-  }
-  const tex = new THREE.CanvasTexture(c);
-  tex.wrapS = THREE.RepeatWrapping;
-  tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(3, 2);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
+  });
+  const box = new THREE.Box3().setFromObject(clone);
+  const size = new THREE.Vector3();
+  const center = new THREE.Vector3();
+  box.getSize(size);
+  box.getCenter(center);
+
+  const refDim = targetByMaxAxis ? Math.max(size.x, size.y, size.z) : size.y;
+  const s = refDim > 0.001 ? targetHeight / refDim : 1;
+
+  clone.scale.setScalar(s);
+  clone.position.set(-center.x * s, -box.min.y * s, -center.z * s);
+  wrapper.add(clone);
+  return wrapper;
 }
 
-function createWoodTexture(): THREE.CanvasTexture {
-  const c = document.createElement('canvas');
-  c.width = 256;
-  c.height = 256;
-  const ctx = c.getContext('2d')!;
-  ctx.fillStyle = '#9c6234';
-  ctx.fillRect(0, 0, 256, 256);
-  for (let y = 0; y < 256; y += 32) {
-    ctx.fillStyle = y % 64 === 0 ? '#8c552b' : '#ab6d3c';
-    ctx.fillRect(0, y, 256, 29);
-    ctx.fillStyle = '#4e2c14';
-    ctx.fillRect(0, y + 29, 256, 3);
-  }
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
-}
-
-function createStripeTexture(c1: string, c2: string): THREE.CanvasTexture {
-  const c = document.createElement('canvas');
-  c.width = 128;
-  c.height = 128;
-  const ctx = c.getContext('2d')!;
-  for (let x = 0; x < 128; x += 32) {
-    ctx.fillStyle = (x / 32) % 2 === 0 ? c1 : c2;
-    ctx.fillRect(x, 0, 32, 128);
-  }
-  const tex = new THREE.CanvasTexture(c);
-  tex.wrapS = THREE.RepeatWrapping;
-  tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(3, 1);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
-}
-
-function createCarpetTexture(): THREE.CanvasTexture {
-  const c = document.createElement('canvas');
-  c.width = 128;
-  c.height = 192;
-  const ctx = c.getContext('2d')!;
-  ctx.fillStyle = '#9e2a2b';
-  ctx.fillRect(0, 0, 128, 192);
-  ctx.strokeStyle = '#e09f3e';
-  ctx.lineWidth = 10;
-  ctx.strokeRect(10, 10, 108, 172);
-  ctx.fillStyle = '#335c67';
-  ctx.beginPath();
-  ctx.moveTo(64, 38);
-  ctx.lineTo(100, 96);
-  ctx.lineTo(64, 154);
-  ctx.lineTo(28, 96);
-  ctx.closePath();
-  ctx.fill();
-  ctx.fillStyle = '#fff3b0';
-  ctx.beginPath();
-  ctx.arc(64, 96, 16, 0, Math.PI * 2);
-  ctx.fill();
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
-}
-
-function createMouseMesh(): THREE.Group {
-  const g = new THREE.Group();
-  const fur = createToonMaterial({ color: 0x8a827d });
-  const pink = createToonMaterial({ color: 0xf4a9a8 });
-
-  const body = new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 10), fur);
-  body.scale.set(0.85, 0.75, 1.35);
-  body.position.y = 0.12;
-  body.castShadow = true;
-  addInkOutline(body, 1.07);
-  g.add(body);
-
-  const earL = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 8), pink);
-  earL.position.set(-0.08, 0.22, 0.12);
-  earL.scale.set(1, 1, 0.4);
-  g.add(earL);
-
-  const earR = earL.clone();
-  earR.position.x = 0.08;
-  g.add(earR);
-
-  const tail = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.008, 0.28, 6), pink);
-  tail.rotation.x = Math.PI / 2.3;
-  tail.position.set(0, 0.1, -0.26);
-  g.add(tail);
-
-  return g;
-}
-
-export function buildIstanbulWorld(scene: THREE.Scene): WorldObjects {
+export async function buildIstanbulWorld(
+  scene: THREE.Scene,
+  animaBundle: AnimaPackBundle
+): Promise<WorldObjects> {
   const colliders: ColliderBox[] = [];
   const lampLights: THREE.PointLight[] = [];
-  const lampBulbs: THREE.Mesh[] = [];
-  const stringBulbs: THREE.Mesh[] = [];
-  const windowMaterials: THREE.MeshToonMaterial[] = [];
 
-  // Warm Ghibli Lighting
-  const hemiLight = new THREE.HemisphereLight(0xfff4d6, 0x6c584c, 0.95);
+  // Load all Istanbul GLB models in parallel
+  const loader = new GLTFLoader();
+  const modelFiles = {
+    ottomanHouse: './models/ottoman_house.glb',
+    villageHouse: './models/turkish_village_house.glb',
+    marketStall: './models/market_stall.glb',
+    fountain: './models/fountain.glb',
+    fishingBoat: './models/fishing_boat.glb',
+    cypress: './models/cypress.glb',
+    streetLamp: './models/street_lamp.glb',
+    crate: './models/wooden_crate.glb',
+  };
+
+  const entries = await Promise.all(
+    Object.entries(modelFiles).map(async ([key, url]) => {
+      const gltf = await loader.loadAsync(url);
+      return [key, gltf.scene] as const;
+    })
+  );
+  const rawModels = Object.fromEntries(entries) as Record<keyof typeof modelFiles, THREE.Group>;
+
+  // Lighting (Warm sunlit Studio Ghibli atmosphere)
+  const hemiLight = new THREE.HemisphereLight(0xfff1d0, 0x6b5b4b, 1.0);
   scene.add(hemiLight);
 
-  const sunLight = new THREE.DirectionalLight(0xffeec9, 1.65);
+  const sunLight = new THREE.DirectionalLight(0xfff0cc, 1.9);
   sunLight.position.set(18, 28, 12);
   sunLight.castShadow = true;
   sunLight.shadow.mapSize.set(2048, 2048);
@@ -237,14 +153,13 @@ export function buildIstanbulWorld(scene: THREE.Scene): WorldObjects {
   sunLight.shadow.camera.bottom = -d;
   scene.add(sunLight);
 
-  // Sun Disc
+  // Sun Disc & Fluffy Clouds
   const sunDisc = new THREE.Mesh(
     new THREE.SphereGeometry(3.2, 20, 20),
     new THREE.MeshBasicMaterial({ color: 0xfff3b0 })
   );
   scene.add(sunDisc);
 
-  // Fluffy Studio Ghibli Clouds
   const cloudsGroup = new THREE.Group();
   const cloudMat = new THREE.MeshBasicMaterial({ color: 0xfffaf0, transparent: true, opacity: 0.9 });
   [
@@ -267,10 +182,10 @@ export function buildIstanbulWorld(scene: THREE.Scene): WorldObjects {
   });
   scene.add(cloudsGroup);
 
-  // Stars for Night Sky
+  // Stars
   const starGeo = new THREE.BufferGeometry();
-  const starPos = new Float32Array(320 * 3);
-  for (let i = 0; i < 320; i++) {
+  const starPos = new Float32Array(300 * 3);
+  for (let i = 0; i < 300; i++) {
     const theta = Math.random() * Math.PI * 2;
     const phi = Math.random() * Math.PI * 0.44;
     const r = 70;
@@ -279,403 +194,257 @@ export function buildIstanbulWorld(scene: THREE.Scene): WorldObjects {
     starPos[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
   }
   starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
-  const starMat = new THREE.PointsMaterial({ color: 0xfff8dc, size: 0.5, transparent: true, opacity: 0 });
+  const starMat = new THREE.PointsMaterial({ color: 0xfff8dc, size: 0.45, transparent: true, opacity: 0 });
   const stars = new THREE.Points(starGeo, starMat);
   scene.add(stars);
 
-  // Golden Pollen / Sun Motes drifting over square
-  const motesGeo = new THREE.BufferGeometry();
-  const motesPos = new Float32Array(90 * 3);
-  for (let i = 0; i < 90; i++) {
-    motesPos[i * 3] = (Math.random() - 0.5) * 40;
-    motesPos[i * 3 + 1] = 0.6 + Math.random() * 5.5;
-    motesPos[i * 3 + 2] = (Math.random() - 0.5) * 40;
-  }
-  motesGeo.setAttribute('position', new THREE.BufferAttribute(motesPos, 3));
-  const motes = new THREE.Points(
-    motesGeo,
-    new THREE.PointsMaterial({ color: 0xffe8a3, size: 0.14, transparent: true, opacity: 0.72 })
-  );
-  scene.add(motes);
-
-  // Ground (Warm Painterly Cobblestones)
-  const groundMat = createToonMaterial({ map: createCobbleTexture() });
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(56, 56), groundMat);
+  // Cobblestone Ground
+  const cobble = createCobbleTextures();
+  const groundMat = new THREE.MeshStandardMaterial({
+    map: cobble.map,
+    bumpMap: cobble.bump,
+    bumpScale: 0.06,
+    roughness: 0.88,
+  });
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(54, 54), groundMat);
   ground.rotation.x = -Math.PI / 2;
   ground.receiveShadow = true;
   scene.add(ground);
 
-  const woodMat = createToonMaterial({ map: createWoodTexture() });
-  const roofTileTex = createRoofTileTexture();
-  const roofMat = createToonMaterial({ map: roofTileTex });
-
-  // Bosphorus Water (Painterly Teal)
-  const waterMat = createToonMaterial({ color: 0x2b8ea8 });
-  const waterMesh = new THREE.Mesh(new THREE.PlaneGeometry(56, 96, 24, 24), waterMat);
+  // Bosphorus Sea (East side x > 21)
+  const waterMat = new THREE.MeshStandardMaterial({
+    color: 0x168aad,
+    roughness: 0.18,
+    metalness: 0.35,
+  });
+  const waterMesh = new THREE.Mesh(new THREE.PlaneGeometry(56, 96), waterMat);
   waterMesh.rotation.x = -Math.PI / 2;
-  waterMesh.position.set(50, -0.25, 0);
+  waterMesh.position.set(49, -0.25, 0);
   scene.add(waterMesh);
 
-  // Quay Wall & Stone Bollards
-  const quayMat = createToonMaterial({ color: 0xc8b89f });
-  const quay = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.9, 56), quayMat);
-  quay.position.set(22, 0.1, 0);
+  // Quay Wall & Wooden Pier
+  const quayMat = new THREE.MeshStandardMaterial({ color: 0xb8a992, roughness: 0.85 });
+  const quay = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.8, 54), quayMat);
+  quay.position.set(21.5, 0.1, 0);
   quay.receiveShadow = true;
-  addInkOutline(quay, 1.02);
   scene.add(quay);
 
-  for (let bz = -20; bz <= 20; bz += 8) {
-    if (bz >= -4 && bz <= 2) continue;
-    const bollard = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 0.7, 10), quayMat);
-    bollard.position.set(22, 0.85, bz);
-    bollard.castShadow = true;
-    addInkOutline(bollard, 1.06);
-    scene.add(bollard);
-  }
-
-  // Wooden Pier
-  const pier = new THREE.Mesh(new THREE.BoxGeometry(6.2, 0.32, 4.6), woodMat);
-  pier.position.set(25, 0.16, -1);
+  const pierMat = new THREE.MeshStandardMaterial({ color: 0x7c4a24, roughness: 0.85 });
+  const pier = new THREE.Mesh(new THREE.BoxGeometry(6.2, 0.3, 4.4), pierMat);
+  pier.position.set(24.5, 0.15, -1);
   pier.castShadow = true;
   pier.receiveShadow = true;
-  addInkOutline(pier, 1.03);
   scene.add(pier);
-  colliders.push({ minX: 22, maxX: 28, minZ: -3.25, maxZ: 1.25, minY: 0, maxY: 0.32 });
+  colliders.push({ minX: 21.4, maxX: 27.6, minZ: -3.2, maxZ: 1.2, minY: 0, maxY: 0.3 });
 
-  // Fishing Boat moored beside pier
-  const boatGroup = new THREE.Group();
-  const hull = new THREE.Mesh(
-    new THREE.CapsuleGeometry(0.95, 3.2, 8, 12),
-    createToonMaterial({ color: 0x9c4221 })
-  );
-  hull.rotation.x = Math.PI / 2;
-  hull.scale.set(1.0, 1.0, 0.55);
-  addInkOutline(hull, 1.04);
-  boatGroup.add(hull);
-  const cabin = new THREE.Mesh(
-    new THREE.BoxGeometry(1.1, 0.9, 1.3),
-    createToonMaterial({ color: 0xfaf0dc })
-  );
-  cabin.position.set(0, 0.6, -0.3);
-  addInkOutline(cabin, 1.05);
-  boatGroup.add(cabin);
-  boatGroup.position.set(28.5, -0.05, 5.5);
+  // Real Fishing Boat GLB moored beside Pier
+  const boatGroup = normalizeModel(rawModels.fishingBoat, 5.8, true);
+  boatGroup.position.set(28.5, -0.15, 5.5);
   boatGroup.rotation.y = 0.25;
   scene.add(boatGroup);
 
-  // Fresh Fish Crate on Pier
-  const fishCrate = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.65, 1.1), woodMat);
-  fishCrate.position.set(26.5, 0.6, -1);
-  fishCrate.castShadow = true;
-  addInkOutline(fishCrate, 1.05);
+  // Fish Crate at end of Pier
+  const fishCrate = normalizeModel(rawModels.crate, 0.72);
+  fishCrate.position.set(26.2, 0.3, -1);
   scene.add(fishCrate);
-  colliders.push({ minX: 25.95, maxX: 27.05, minZ: -1.55, maxZ: -0.45, minY: 0.32, maxY: 0.92 });
+  colliders.push({ minX: 25.8, maxX: 26.6, minZ: -1.4, maxZ: -0.6, minY: 0.3, maxY: 1.0 });
 
   const fishMesh = new THREE.Group();
   const fishBody = new THREE.Mesh(
-    new THREE.CapsuleGeometry(0.11, 0.34, 6, 10),
-    createToonMaterial({ color: 0x38bdf8 })
+    new THREE.CapsuleGeometry(0.11, 0.32, 6, 10),
+    new THREE.MeshStandardMaterial({ color: 0x38bdf8, metalness: 0.45, roughness: 0.3 })
   );
   fishBody.rotation.z = Math.PI / 2;
-  addInkOutline(fishBody, 1.08);
   fishMesh.add(fishBody);
   const fishTail = new THREE.Mesh(
-    new THREE.ConeGeometry(0.11, 0.15, 3),
-    createToonMaterial({ color: 0x0284c7 })
+    new THREE.ConeGeometry(0.1, 0.14, 3),
+    new THREE.MeshStandardMaterial({ color: 0x0284c7 })
   );
   fishTail.rotation.z = -Math.PI / 2;
-  fishTail.position.x = -0.23;
+  fishTail.position.x = -0.22;
   fishMesh.add(fishTail);
-  fishMesh.position.set(26.5, 1.08, -1);
+  fishMesh.position.set(26.2, 1.18, -1);
   scene.add(fishMesh);
 
-  // Ottoman Buildings with Cumba Overhangs, Blue Shutters, Flower Boxes & Carpet
-  const shutterMat = createToonMaterial({ color: 0x3d7a9e });
-  const trimMat = createToonMaterial({ color: 0xf7ecd5 });
-  const flowerMatPink = createToonMaterial({ color: 0xe86f8c });
-  const foliageMat = createToonMaterial({ color: 0x5c8f4a });
-  const carpetMat = createToonMaterial({ map: createCarpetTexture() });
-
-  const addBuilding = (
+  // Place Real Ottoman & Turkish Houses
+  const placeHouse = (
+    raw: THREE.Group,
+    height: number,
     x: number,
     z: number,
-    w: number,
-    h: number,
-    d: number,
-    plasterHex: string,
-    hasCarpet = false
+    rotY: number
   ) => {
-    const group = new THREE.Group();
-    group.position.set(x, 0, z);
+    const h = normalizeModel(raw, height);
+    h.position.set(x, 0, z);
+    h.rotation.y = rotY;
+    scene.add(h);
 
-    const wallMat = createToonMaterial({ map: createPlasterTexture(plasterHex) });
-    const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), wallMat);
-    b.position.y = h / 2;
-    b.castShadow = true;
-    b.receiveShadow = true;
-    addInkOutline(b, 1.018);
-    group.add(b);
-
-    // Wooden Cumba overhang
-    const cumba = new THREE.Mesh(new THREE.BoxGeometry(w + 0.7, h * 0.42, d + 0.7), woodMat);
-    cumba.position.y = h * 0.78;
-    cumba.castShadow = true;
-    addInkOutline(cumba, 1.022);
-    group.add(cumba);
-
-    // Terracotta Tiled Roof
-    const roof = new THREE.Mesh(
-      new THREE.ConeGeometry(Math.max(w, d) * 0.78, 2.5, 4),
-      roofMat
-    );
-    roof.position.y = h + 1.25;
-    roof.rotation.y = Math.PI / 4;
-    roof.castShadow = true;
-    addInkOutline(roof, 1.025);
-    group.add(roof);
-
-    // Glowing Windows + Blue Shutters + Flower Boxes
-    const winMat = createToonMaterial({
-      color: 0x455a70,
-      emissive: 0xffb347,
-      emissiveIntensity: 0,
-    });
-    windowMaterials.push(winMat);
-
-    [-w * 0.25, w * 0.25].forEach((wx) => {
-      const wz = d / 2 + 0.36;
-      const frame = new THREE.Mesh(new THREE.BoxGeometry(1.36, 1.72, 0.08), trimMat);
-      frame.position.set(wx, h * 0.78, wz - 0.02);
-      group.add(frame);
-
-      const win = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.48, 0.12), winMat);
-      win.position.set(wx, h * 0.78, wz);
-      group.add(win);
-
-      const shutL = new THREE.Mesh(new THREE.BoxGeometry(0.32, 1.5, 0.1), shutterMat);
-      shutL.position.set(wx - 0.76, h * 0.78, wz);
-      group.add(shutL);
-
-      const shutR = shutL.clone();
-      shutR.position.x = wx + 0.76;
-      group.add(shutR);
-
-      // Flower box under window
-      const box = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.26, 0.32), woodMat);
-      box.position.set(wx, h * 0.78 - 0.92, wz + 0.12);
-      group.add(box);
-      [-0.35, 0, 0.35].forEach((fx) => {
-        const fl = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 8), fx === 0 ? flowerMatPink : foliageMat);
-        fl.position.set(wx + fx, h * 0.78 - 0.72, wz + 0.15);
-        group.add(fl);
-      });
-    });
-
-    if (hasCarpet) {
-      const carpet = new THREE.Mesh(new THREE.BoxGeometry(2.2, 3.0, 0.08), carpetMat);
-      carpet.position.set(0, h * 0.42, d / 2 + 0.12);
-      carpet.rotation.x = -0.06;
-      addInkOutline(carpet, 1.04);
-      group.add(carpet);
-    }
-
-    scene.add(group);
+    const box = new THREE.Box3().setFromObject(h);
     colliders.push({
-      minX: x - w / 2,
-      maxX: x + w / 2,
-      minZ: z - d / 2,
-      maxZ: z + d / 2,
+      minX: box.min.x + 0.35,
+      maxX: box.max.x - 0.35,
+      minZ: box.min.z + 0.35,
+      maxZ: box.max.z - 0.35,
       minY: 0,
-      maxY: h,
+      maxY: box.max.y,
       isWall: true,
     });
   };
 
-  addBuilding(-20, -16, 10, 8, 10, '#f3d7b0', true);
-  addBuilding(-20, 14, 10, 7.5, 12, '#eac09d', false);
-  addBuilding(-8, 21, 14, 8, 8, '#f6e2be', true);
-  addBuilding(10, 21, 12, 7, 8, '#e3ad86', false);
+  placeHouse(rawModels.ottomanHouse, 8.4, -18.5, -14.5, Math.PI / 4);
+  placeHouse(rawModels.ottomanHouse, 8.0, -7.5, 19.5, Math.PI);
+  placeHouse(rawModels.ottomanHouse, 7.6, 8.5, 19.5, Math.PI);
+  placeHouse(rawModels.villageHouse, 6.8, -17.5, 12.0, Math.PI / 2);
 
-  // Galata Tower Landmark
-  const towerMat = createToonMaterial({ map: createPlasterTexture('#c9ba9e') });
-  const tower = new THREE.Mesh(new THREE.CylinderGeometry(2.8, 3.2, 19, 18), towerMat);
-  tower.position.set(-22, 9.5, -2);
+  // Galata Tower Silhouette Backdrop
+  const tower = new THREE.Mesh(
+    new THREE.CylinderGeometry(2.6, 3.0, 19, 16),
+    new THREE.MeshStandardMaterial({ color: 0xc8b89f, roughness: 0.9 })
+  );
+  tower.position.set(-22.5, 9.5, -1.5);
   tower.castShadow = true;
-  addInkOutline(tower, 1.02);
   scene.add(tower);
-
-  const towerGallery = new THREE.Mesh(new THREE.CylinderGeometry(3.35, 3.1, 0.85, 18), trimMat);
-  towerGallery.position.set(-22, 17.5, -2);
-  addInkOutline(towerGallery, 1.03);
-  scene.add(towerGallery);
-
   const towerRoof = new THREE.Mesh(
-    new THREE.ConeGeometry(3.45, 4.9, 18),
-    createToonMaterial({ color: 0x4b5c6e })
+    new THREE.ConeGeometry(3.2, 4.6, 16),
+    new THREE.MeshStandardMaterial({ color: 0x3b4d63, roughness: 0.7 })
   );
-  towerRoof.position.set(-22, 21.45, -2);
-  addInkOutline(towerRoof, 1.025);
+  towerRoof.position.set(-22.5, 21.2, -1.5);
   scene.add(towerRoof);
-  colliders.push({ minX: -25, maxX: -19, minZ: -5, maxZ: 1, minY: 0, maxY: 19, isWall: true });
+  colliders.push({ minX: -25.2, maxX: -19.8, minZ: -4.2, maxZ: 1.2, minY: 0, maxY: 19, isWall: true });
 
-  // Lush Painterly Potted Trees (Clustered Ghibli Canopies!)
-  const potMat = createToonMaterial({ color: 0xc2673d });
-  const addTree = (tx: number, tz: number, isCypress = true) => {
-    const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.34, 0.62, 12), potMat);
-    pot.position.set(tx, 0.31, tz);
-    pot.castShadow = true;
-    addInkOutline(pot, 1.05);
-    scene.add(pot);
-
-    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.15, 1.3, 8), woodMat);
-    trunk.position.set(tx, 1.05, tz);
-    scene.add(trunk);
-
-    const offsets = isCypress
-      ? [
-          [0, 2.0, 0, 0.72],
-          [0, 2.7, 0, 0.58],
-          [0, 3.3, 0, 0.42],
-          [0.2, 2.3, 0.2, 0.45],
-        ]
-      : [
-          [0, 2.4, 0, 0.9],
-          [0.5, 2.1, 0.2, 0.68],
-          [-0.45, 2.2, -0.25, 0.65],
-        ];
-    offsets.forEach(([ox, oy, oz, rad]) => {
-      const puff = new THREE.Mesh(new THREE.SphereGeometry(rad, 12, 10), foliageMat);
-      puff.position.set(tx + ox, oy, tz + oz);
-      puff.castShadow = true;
-      addInkOutline(puff, 1.045);
-      scene.add(puff);
-    });
-  };
-  addTree(-4, -14, true);
-  addTree(-14, -4, false);
-  addTree(14, 14, true);
-  addTree(1, 15, false);
-
-  // Milkman Mehmet's Stall with Striped Awning
-  const stallGroup = new THREE.Group();
-  stallGroup.position.set(-10, 0, -8);
-  const counter = new THREE.Mesh(new THREE.BoxGeometry(3.8, 1.1, 1.6), woodMat);
-  counter.position.y = 0.55;
-  counter.castShadow = true;
-  addInkOutline(counter, 1.035);
-  stallGroup.add(counter);
-
-  const awning = new THREE.Mesh(
-    new THREE.BoxGeometry(4.4, 0.18, 2.5),
-    createToonMaterial({ map: createStripeTexture('#c84630', '#fbf0d9') })
-  );
-  awning.position.set(0, 2.75, 0.25);
-  awning.rotation.x = 0.18;
-  awning.castShadow = true;
-  addInkOutline(awning, 1.03);
-  stallGroup.add(awning);
-
-  const jugMat = createToonMaterial({ color: 0xecf2f5 });
-  [-0.95, -0.4, 0.85].forEach((jx) => {
-    const jug = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.21, 0.54, 12), jugMat);
-    jug.position.set(jx, 1.37, 0.1);
-    addInkOutline(jug, 1.07);
-    stallGroup.add(jug);
+  // Cypress Trees around Square
+  [
+    [-4.5, -13.5],
+    [-13.5, -3.5],
+    [14.5, 13.5],
+    [0.5, 15.0],
+  ].forEach(([tx, tz]) => {
+    const cy = normalizeModel(rawModels.cypress, 5.2);
+    cy.position.set(tx, 0, tz);
+    scene.add(cy);
   });
 
-  // Mehmet NPC
+  // Real Market Stall GLB for Milkman Mehmet (-10, -8)
+  const stall = normalizeModel(rawModels.marketStall, 3.0);
+  stall.position.set(-10, 0, -8);
+  scene.add(stall);
+  colliders.push({ minX: -11.4, maxX: -8.6, minZ: -9.1, maxZ: -6.9, minY: 0, maxY: 1.2 });
+
+  // Milk Jugs on Stall Counter
+  const jugMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, metalness: 0.35, roughness: 0.25 });
+  [-0.6, -0.15, 0.5].forEach((jx) => {
+    const jug = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.17, 0.42, 10), jugMat);
+    jug.position.set(-10 + jx, 1.15, -7.8);
+    scene.add(jug);
+  });
+
+  // Milkman Mehmet NPC
   const mehmet = new THREE.Group();
-  mehmet.position.set(0, 0, -1.1);
+  mehmet.position.set(-10, 0, -9.2);
   const torso = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.35, 0.42, 1.15, 10),
-    createToonMaterial({ color: 0xf8f0dc })
+    new THREE.CylinderGeometry(0.32, 0.38, 1.05, 10),
+    new THREE.MeshStandardMaterial({ color: 0xf8fafc })
   );
-  torso.position.y = 1.05;
-  addInkOutline(torso, 1.05);
+  torso.position.y = 0.95;
   mehmet.add(torso);
   const head = new THREE.Mesh(
-    new THREE.SphereGeometry(0.24, 12, 12),
-    createToonMaterial({ color: 0xe8bc9a })
+    new THREE.SphereGeometry(0.22, 12, 12),
+    new THREE.MeshStandardMaterial({ color: 0xe5b899 })
   );
-  head.position.y = 1.85;
-  addInkOutline(head, 1.06);
+  head.position.y = 1.68;
   mehmet.add(head);
   const fez = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.15, 0.18, 0.2, 10),
-    createToonMaterial({ color: 0x9e2a2b })
+    new THREE.CylinderGeometry(0.14, 0.17, 0.18, 10),
+    new THREE.MeshStandardMaterial({ color: 0x991b1b })
   );
-  fez.position.y = 2.1;
-  addInkOutline(fez, 1.06);
+  fez.position.y = 1.92;
   mehmet.add(fez);
-  stallGroup.add(mehmet);
+  scene.add(mehmet);
 
-  scene.add(stallGroup);
-  colliders.push({ minX: -11.9, maxX: -8.1, minZ: -8.8, maxZ: -7.2, minY: 0, maxY: 1.1 });
-
-  const milkmanPos = new THREE.Vector3(-10, 0, -6.5);
+  const milkmanPos = new THREE.Vector3(-10, 0, -6.2);
   const milkmanMarker = new THREE.Mesh(
-    new THREE.OctahedronGeometry(0.28, 0),
+    new THREE.OctahedronGeometry(0.24, 0),
     new THREE.MeshBasicMaterial({ color: 0x38bdf8 })
   );
-  milkmanMarker.position.set(-10, 2.8, -9.1);
+  milkmanMarker.position.set(-10, 2.45, -9.2);
   scene.add(milkmanMarker);
 
-  // Parkour Crates & Balcony for Lost Bell
-  const addCrate = (x: number, y: number, z: number, w: number, h: number, d: number, useWood = true) => {
-    const mat = useWood ? woodMat : createToonMaterial({ color: 0xb4532a });
-    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
-    m.position.set(x, y + h / 2, z);
-    m.castShadow = true;
-    m.receiveShadow = true;
-    addInkOutline(m, 1.03);
-    scene.add(m);
+  // Climbable Crate Steps & Balcony Platform beside Turkish Village House (-13.2, 11.5)
+  const addCrateStep = (x: number, y: number, z: number, size: number) => {
+    const c = normalizeModel(rawModels.crate, size);
+    c.position.set(x, y, z);
+    scene.add(c);
+    const half = size * 0.55;
     colliders.push({
-      minX: x - w / 2,
-      maxX: x + w / 2,
-      minZ: z - d / 2,
-      maxZ: z + d / 2,
+      minX: x - half,
+      maxX: x + half,
+      minZ: z - half,
+      maxZ: z + half,
       minY: y,
-      maxY: y + h,
+      maxY: y + size,
     });
   };
-  addCrate(-13.5, 0, 5.2, 1.8, 0.9, 1.8);
-  addCrate(-14.2, 0, 7.2, 1.8, 1.8, 1.8);
-  addCrate(-14.8, 0, 9.5, 2.4, 2.7, 2.2);
-  addCrate(-15, 2.8, 12.2, 4.2, 0.4, 3.2, false);
+  addCrateStep(-12.2, 0, 5.4, 0.75);
+  addCrateStep(-12.6, 0, 7.2, 1.35);
+  addCrateStep(-13.0, 0, 9.1, 1.95);
 
+  const balconyDeck = new THREE.Mesh(
+    new THREE.BoxGeometry(3.6, 0.25, 2.8),
+    pierMat
+  );
+  balconyDeck.position.set(-13.2, 2.45, 11.6);
+  balconyDeck.castShadow = true;
+  balconyDeck.receiveShadow = true;
+  scene.add(balconyDeck);
+  colliders.push({
+    minX: -15.0,
+    maxX: -11.4,
+    minZ: 10.2,
+    maxZ: 13.0,
+    minY: 2.3,
+    maxY: 2.58,
+  });
+
+  // Silver Bell on Balcony
   const bellMesh = new THREE.Group();
   const bellBody = new THREE.Mesh(
-    new THREE.ConeGeometry(0.22, 0.34, 14),
-    createToonMaterial({ color: 0xfacc15, emissive: 0xd97706, emissiveIntensity: 0.25 })
+    new THREE.ConeGeometry(0.2, 0.32, 14),
+    new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.85, roughness: 0.2 })
   );
-  addInkOutline(bellBody, 1.08);
   bellMesh.add(bellBody);
-  bellMesh.position.set(-15, 3.55, 12.2);
+  bellMesh.position.set(-13.2, 3.05, 11.6);
   scene.add(bellMesh);
 
   // Golden Scent Trail
   const scentTrailGroup = new THREE.Group();
-  const trailPts = [
-    new THREE.Vector3(-10, 0.6, -5),
-    new THREE.Vector3(-11.5, 0.6, -1),
-    new THREE.Vector3(-12.5, 0.7, 2.5),
-    new THREE.Vector3(-13.5, 1.3, 5.2),
-    new THREE.Vector3(-14.2, 2.2, 7.2),
-    new THREE.Vector3(-14.8, 3.1, 9.5),
-    new THREE.Vector3(-15, 3.6, 11.8),
-  ];
-  const orbMat = new THREE.MeshBasicMaterial({ color: 0xfbbf24, transparent: true, opacity: 0.85 });
-  trailPts.forEach((p) => {
-    const orb = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 8), orbMat);
+  [
+    new THREE.Vector3(-10, 0.45, -4.8),
+    new THREE.Vector3(-11.0, 0.45, -1.0),
+    new THREE.Vector3(-11.8, 0.55, 2.5),
+    new THREE.Vector3(-12.2, 1.0, 5.4),
+    new THREE.Vector3(-12.6, 1.65, 7.2),
+    new THREE.Vector3(-13.0, 2.25, 9.1),
+    new THREE.Vector3(-13.2, 2.85, 11.2),
+  ].forEach((p) => {
+    const orb = new THREE.Mesh(
+      new THREE.SphereGeometry(0.14, 8, 8),
+      new THREE.MeshBasicMaterial({ color: 0xfbbf24, transparent: true, opacity: 0.85 })
+    );
     orb.position.copy(p);
     scentTrailGroup.add(orb);
   });
   scentTrailGroup.visible = false;
   scene.add(scentTrailGroup);
 
-  // Basement Courtyard
-  const cellarMat = createToonMaterial({ color: 0x6b6058 });
-  const cellarFloor = new THREE.Mesh(new THREE.PlaneGeometry(12, 12), createToonMaterial({ color: 0x4f4640 }));
+  // Basement Courtyard ("Подвал") with stone masonry texture
+  const cellarMat = new THREE.MeshStandardMaterial({
+    map: cobble.map,
+    bumpMap: cobble.bump,
+    bumpScale: 0.05,
+    color: 0xa89984,
+    roughness: 0.92,
+  });
+  const cellarFloor = new THREE.Mesh(new THREE.PlaneGeometry(12, 12), cellarMat);
   cellarFloor.rotation.x = -Math.PI / 2;
   cellarFloor.position.set(10, 0.02, -16);
   cellarFloor.receiveShadow = true;
@@ -686,7 +455,6 @@ export function buildIstanbulWorld(scene: THREE.Scene): WorldObjects {
     wall.position.set(x, h / 2, z);
     wall.castShadow = true;
     wall.receiveShadow = true;
-    addInkOutline(wall, 1.02);
     scene.add(wall);
     colliders.push({
       minX: x - w / 2,
@@ -698,126 +466,108 @@ export function buildIstanbulWorld(scene: THREE.Scene): WorldObjects {
       isWall: true,
     });
   };
-  addWall(10, -22, 12.6, 3.2, 0.8);
-  addWall(4, -16, 0.8, 3.2, 12);
-  addWall(16, -16, 0.8, 3.2, 12);
-  addWall(6.2, -10, 4.4, 3.2, 0.8);
-  addWall(13.8, -10, 4.4, 3.2, 0.8);
+  addWall(10, -22, 12.6, 3.0, 0.8);
+  addWall(4, -16, 0.8, 3.0, 12);
+  addWall(16, -16, 0.8, 3.0, 12);
+  addWall(6.2, -10, 4.4, 3.0, 0.8);
+  addWall(13.8, -10, 4.4, 3.0, 0.8);
 
-  const cellarLight = new THREE.PointLight(0xf97316, 2.5, 16);
+  const cellarLight = new THREE.PointLight(0xf97316, 2.8, 16);
   cellarLight.position.set(10, 2.6, -16);
   scene.add(cellarLight);
 
-  // 6 Mice
+  // 6 Real Animated House Mice from animaJS!
+  const mouseModel = animaBundle.farmSmall.get('house-mouse');
+  const mouseGroup = makeAnimalGroup(scene, mouseModel, 6);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  for (const part of mouseGroup.parts as any[]) {
+    if (!part.coarse && part.mesh) {
+      part.mesh.castShadow = true;
+      part.mesh.receiveShadow = true;
+    }
+  }
+  const mouseSurface = makeSurface({ height: () => 0.02 });
   const mice: MouseEntity[] = [];
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const mouseMotions: any[] = [];
+
   for (let i = 0; i < 6; i++) {
-    const mesh = createMouseMesh();
-    const pos = new THREE.Vector3(6 + Math.random() * 8, 0, -20 + Math.random() * 8);
-    mesh.position.copy(pos);
-    scene.add(mesh);
-    mice.push({
+    const pos = new THREE.Vector3(6 + Math.random() * 8, 0.02, -20 + Math.random() * 8);
+    const m: MouseEntity = {
       id: i,
-      mesh,
       position: pos,
       velocity: new THREE.Vector3(),
       alive: true,
       wanderAngle: Math.random() * Math.PI * 2,
       wanderTimer: Math.random() * 2,
+      phase: Math.random() * 6,
+    };
+    mice.push(m);
+    const motion = makeAnimalMotion({
+      model: mouseModel,
+      ground: mouseSurface,
+      phase: m.phase,
+      path: (t: number, out: THREE.Vector2) => {
+        out.set(m.position.x + Math.sin(m.wanderAngle) * 0.05 * t, m.position.z + Math.cos(m.wanderAngle) * 0.05 * t);
+      },
     });
+    mouseMotions.push(motion);
   }
 
-  // Ornate Ottoman Fountain (6, 10)
-  const fountainBase = new THREE.Mesh(new THREE.CylinderGeometry(2.1, 2.35, 0.8, 16), quayMat);
-  fountainBase.position.set(6, 0.4, 10);
-  fountainBase.castShadow = true;
-  addInkOutline(fountainBase, 1.03);
-  scene.add(fountainBase);
+  const updateMiceVisuals = (seconds: number) => {
+    mouseGroup.reset(animaBundle.view);
+    for (let i = 0; i < mice.length; i++) {
+      const m = mice[i];
+      if (!m.alive) continue;
+      const pose = mouseMotions[i]({
+        seconds,
+        heading: Math.atan2(Math.cos(m.wanderAngle), Math.sin(m.wanderAngle)),
+      });
+      if (pose) {
+        pose.position.copy(m.position);
+        pose.scale = 1.6; // Make mice clearly readable in basement
+        mouseGroup.place(pose);
+      }
+    }
+    mouseGroup.finish();
+  };
 
-  const fountainPillar = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.55, 1.7, 12), trimMat);
-  fountainPillar.position.set(6, 1.2, 10);
-  addInkOutline(fountainPillar, 1.05);
-  scene.add(fountainPillar);
+  // Real Fountain GLB at (6, 9)
+  const fountain = normalizeModel(rawModels.fountain, 2.1);
+  fountain.position.set(6, 0, 9);
+  scene.add(fountain);
+  colliders.push({ minX: 4.8, maxX: 7.2, minZ: 7.8, maxZ: 10.2, minY: 0, maxY: 0.9 });
 
-  const fountainCap = new THREE.Mesh(new THREE.ConeGeometry(0.62, 0.45, 12), createToonMaterial({ color: 0x3d7a9e }));
-  fountainCap.position.set(6, 2.2, 10);
-  addInkOutline(fountainCap, 1.06);
-  scene.add(fountainCap);
-
-  const fWater = new THREE.Mesh(new THREE.CylinderGeometry(1.85, 1.85, 0.1, 16), waterMat);
-  fWater.position.set(6, 0.82, 10);
-  scene.add(fWater);
-  colliders.push({ minX: 4, maxX: 8, minZ: 8, maxZ: 12, minY: 0, maxY: 0.85 });
-
-  // Stray Cat waiting by Fountain
-  const strayParts = buildCatMesh(BREEDS.calico);
-  strayParts.ring.visible = false;
-  const strayCatGroup = strayParts.root;
-  const strayCatPos = new THREE.Vector3(9.2, 0, 10.5);
-  strayCatGroup.position.copy(strayCatPos);
-  strayCatGroup.rotation.y = -Math.PI / 3;
-  scene.add(strayCatGroup);
-
+  // Animated Stray Cat waiting by Fountain
+  const strayCatPos = new THREE.Vector3(8.5, 0, 9.2);
+  const strayCatHandle = createAnimatedCat(scene, animaBundle, BREEDS.calico);
   const strayMarker = new THREE.Mesh(
-    new THREE.OctahedronGeometry(0.26, 0),
+    new THREE.OctahedronGeometry(0.22, 0),
     new THREE.MeshBasicMaterial({ color: 0x4ade80 })
   );
-  strayMarker.position.set(9.2, 1.45, 10.5);
+  strayMarker.position.set(8.5, 1.05, 9.2);
   scene.add(strayMarker);
 
-  // Streetlamps + Warm Festoon String Lights across Square
-  const lampPositions: [number, number][] = [
+  // Real Street Lamps GLBs
+  [
     [-4, -4],
     [14, -6],
     [2, 12],
-    [-12, 6],
+    [-11, 5],
     [19, 3],
-  ];
-  lampPositions.forEach(([lx, lz]) => {
-    const pole = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.08, 0.12, 4.2, 8),
-      createToonMaterial({ color: 0x2c2520 })
-    );
-    pole.position.set(lx, 2.1, lz);
-    pole.castShadow = true;
-    scene.add(pole);
-
-    const bulb = new THREE.Mesh(
-      new THREE.SphereGeometry(0.24, 10, 10),
-      new THREE.MeshBasicMaterial({ color: 0xfef08a })
-    );
-    bulb.position.set(lx, 4.3, lz);
-    scene.add(bulb);
-    lampBulbs.push(bulb);
+  ].forEach(([lx, lz]) => {
+    const lamp = normalizeModel(rawModels.streetLamp, 4.2);
+    lamp.position.set(lx, 0, lz);
+    scene.add(lamp);
 
     const pl = new THREE.PointLight(0xffb84d, 0, 18);
-    pl.position.set(lx, 4.1, lz);
+    pl.position.set(lx, 3.8, lz);
     scene.add(pl);
     lampLights.push(pl);
   });
 
-  // Festoon string between (-4, 4.1, -4) and (14, 4.1, -6)
-  const stringPts: THREE.Vector3[] = [];
-  for (let i = 0; i <= 10; i++) {
-    const k = i / 10;
-    const x = -4 + (14 - -4) * k;
-    const z = -4 + (-6 - -4) * k;
-    const y = 4.1 - Math.sin(k * Math.PI) * 0.9;
-    stringPts.push(new THREE.Vector3(x, y, z));
-    if (i > 0 && i < 10) {
-      const sb = new THREE.Mesh(
-        new THREE.SphereGeometry(0.11, 8, 8),
-        new THREE.MeshBasicMaterial({ color: 0xffe8a3 })
-      );
-      sb.position.set(x, y - 0.1, z);
-      scene.add(sb);
-      stringBulbs.push(sb);
-    }
-  }
-  const stringGeo = new THREE.BufferGeometry().setFromPoints(stringPts);
-  scene.add(new THREE.Line(stringGeo, new THREE.LineBasicMaterial({ color: 0x3b2616 })));
-
-  // Warm Ghibli Day/Night Updater
-  const skyDay = new THREE.Color(0x9bd0e8);
+  // Day/Night Updater
+  const skyDay = new THREE.Color(0x88c9e8);
   const skySunset = new THREE.Color(0xf6a96e);
   const skyNight = new THREE.Color(0x162238);
   const currentSky = new THREE.Color();
@@ -833,16 +583,16 @@ export function buildIstanbulWorld(scene: THREE.Scene): WorldObjects {
 
     if (elevation > 0.25) {
       currentSky.copy(skySunset).lerp(skyDay, Math.min(1, (elevation - 0.25) * 2));
-      sunLight.intensity = 1.65;
+      sunLight.intensity = 1.9;
       sunLight.color.setHex(0xfff1cc);
-      hemiLight.intensity = 0.95;
+      hemiLight.intensity = 1.0;
       cloudMat.color.setHex(0xfffaf0);
     } else if (elevation > -0.15) {
       const k = (elevation + 0.15) / 0.4;
       currentSky.copy(skyNight).lerp(skySunset, k);
-      sunLight.intensity = 0.45 + k * 1.05;
+      sunLight.intensity = 0.45 + k * 1.15;
       sunLight.color.setHex(0xffbe7b);
-      hemiLight.intensity = 0.4 + k * 0.45;
+      hemiLight.intensity = 0.4 + k * 0.5;
       cloudMat.color.setHex(0xfde2c4);
     } else {
       currentSky.copy(skyNight);
@@ -860,38 +610,27 @@ export function buildIstanbulWorld(scene: THREE.Scene): WorldObjects {
     const nightFactor = Math.max(0, Math.min(1, (-elevation + 0.15) * 2.2));
     starMat.opacity = nightFactor * 0.9;
     lampLights.forEach((pl) => {
-      pl.intensity = nightFactor * 4.0;
-    });
-    lampBulbs.forEach((b) => {
-      (b.material as THREE.MeshBasicMaterial).color.setHex(nightFactor > 0.25 ? 0xffe885 : 0xcbd5e1);
-    });
-    stringBulbs.forEach((b) => {
-      (b.material as THREE.MeshBasicMaterial).color.setHex(nightFactor > 0.15 ? 0xffd166 : 0xe5d5b7);
-    });
-    windowMaterials.forEach((wm) => {
-      wm.emissiveIntensity = nightFactor * 1.15;
+      pl.intensity = nightFactor * 4.2;
     });
   };
 
   return {
     colliders,
     mice,
+    updateMiceVisuals,
     bellMesh,
     fishMesh,
     scentTrailGroup,
     milkmanPos,
     milkmanMarker,
     strayCatPos,
-    strayCatGroup,
+    strayCatHandle,
+    strayCatVisible: true,
     strayMarker,
     waterMesh,
     boatGroup,
     cloudsGroup,
-    motes,
     lampLights,
-    lampBulbs,
-    stringBulbs,
-    windowMaterials,
     sunLight,
     hemiLight,
     sunDisc,

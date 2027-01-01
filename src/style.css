@@ -13,7 +13,7 @@ body,
   width: 100%;
   height: 100%;
   overflow: hidden;
-  background: #241910;
+  background: #22170f;
   font-family: 'Georgia', 'Palatino Linotype', 'Book Antiqua', serif;
   color: #3d2817;
   touch-action: none;
@@ -23,6 +23,41 @@ canvas {
   display: block;
   width: 100%;
   height: 100%;
+}
+
+/* Loading Splash */
+#loading-screen {
+  position: fixed;
+  inset: 0;
+  background: radial-gradient(circle at center, #3b2618, #1a1009);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  z-index: 90;
+  color: #fef3c7;
+  text-align: center;
+  padding: 20px;
+}
+
+#loading-screen.hidden {
+  display: none;
+}
+
+.loader-spinner {
+  width: 46px;
+  height: 46px;
+  border: 4px solid rgba(251, 191, 36, 0.25);
+  border-top-color: #f6c25b;
+  border-radius: 50%;
+  animation: spin 0.9s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 /* Start Screen with Live 3D Cat Preview */
@@ -38,11 +73,11 @@ canvas {
   pointer-events: none;
   background: linear-gradient(
     to bottom,
-    rgba(36, 23, 12, 0.58) 0%,
-    rgba(36, 23, 12, 0.0) 24%,
-    rgba(36, 23, 12, 0.0) 56%,
-    rgba(36, 23, 12, 0.72) 82%,
-    rgba(26, 16, 10, 0.9) 100%
+    rgba(28, 18, 10, 0.55) 0%,
+    rgba(28, 18, 10, 0.0) 24%,
+    rgba(28, 18, 10, 0.0) 56%,
+    rgba(28, 18, 10, 0.72) 82%,
+    rgba(20, 12, 7, 0.9) 100%
   );
 }
 
@@ -129,7 +164,7 @@ canvas {
   grid-template-columns: repeat(3, 1fr);
   gap: 10px;
   width: 100%;
-  max-width: 760px;
+  max-width: 780px;
   margin-bottom: 12px;
 }
 
@@ -137,13 +172,13 @@ canvas {
   position: relative;
   display: flex;
   align-items: center;
-  gap: 11px;
+  gap: 10px;
   background: linear-gradient(155deg, #fbf3e4 0%, #ebd4b0 100%);
   border: 2.5px solid #5c3d24;
   box-shadow:
-    inset 0 0 0 2px rgba(217, 164, 65, 0.4),
-    0 5px 14px rgba(24, 14, 6, 0.38);
-  border-radius: 16px;
+    inset 0 0 0 2px rgba(217, 164, 65, 0.45),
+    0 5px 16px rgba(24, 14, 6, 0.42);
+  border-radius: 14px;
   padding: 10px 12px;
   cursor: pointer;
   transition: transform 0.15s, border-color 0.15s, box-shadow 0.15s;
@@ -155,13 +190,13 @@ canvas {
   border-color: #d97706;
   box-shadow:
     inset 0 0 0 2.5px #f59e0b,
-    0 8px 22px rgba(217, 119, 6, 0.48);
+    0 8px 22px rgba(217, 119, 6, 0.55);
   transform: translateY(-2px);
 }
 
 .breed-portrait {
-  width: 62px;
-  height: 62px;
+  width: 60px;
+  height: 60px;
   border-radius: 50%;
   overflow: hidden;
   border: 2.5px solid #5c3d24;
@@ -241,48 +276,36 @@ canvas {
   align-items: flex-start;
 }
 
-.panel {
-  background: linear-gradient(155deg, rgba(251, 243, 228, 0.95) 0%, rgba(235, 212, 175, 0.95) 100%);
-  border: 2.5px solid #5c3d24;
-  box-shadow:
-    inset 0 0 0 2px rgba(217, 164, 65, 0.42),
-    0 6px 16px rgba(24, 14, 6, 0.34);
-  border-radius: 14px;
-  padding: 10px 14px;
+/* Top-Left Painted Plaque + Sun-Moon Dial Sprite */
+.district-plaque-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
   pointer-events: auto;
-  color: #3d2817;
 }
 
-.district-row {
+.district-plaque {
+  width: 224px;
+  min-height: 98px;
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+  padding: 14px 36px 14px 18px;
   display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.sun-dial {
-  width: 42px;
-  height: 42px;
-  border-radius: 50%;
-  border: 2.5px solid #5c3d24;
-  box-shadow:
-    0 0 0 2px #d9a441,
-    inset 0 0 6px rgba(0, 0, 0, 0.22);
-  display: flex;
-  align-items: center;
+  flex-direction: column;
   justify-content: center;
-  font-size: 19px;
-  flex-shrink: 0;
+  filter: drop-shadow(0 5px 12px rgba(24, 14, 6, 0.4));
 }
 
 .district-title {
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 700;
   color: #3d2817;
+  letter-spacing: 0.02em;
 }
 
 .progress-bar {
-  width: 158px;
-  height: 10px;
+  width: 150px;
+  height: 9px;
   background: #d8c3a5;
   border: 1.5px solid #5c3d24;
   border-radius: 999px;
@@ -300,8 +323,8 @@ canvas {
 .time-row {
   display: flex;
   align-items: center;
-  gap: 6px;
-  margin-top: 8px;
+  gap: 5px;
+  margin-top: 7px;
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   font-size: 11px;
   font-weight: 700;
@@ -309,18 +332,28 @@ canvas {
 }
 
 .mini-btn {
-  background: #f6e7cb;
+  background: rgba(246, 231, 203, 0.92);
   color: #3d2817;
   border: 1.5px solid #5c3d24;
   border-radius: 999px;
-  padding: 4px 9px;
-  font-size: 11px;
+  padding: 2px 7px;
+  font-size: 10px;
   font-weight: 700;
   cursor: pointer;
 }
 
 .mini-btn:active {
-  background: #e9d1a7;
+  background: #e2c598;
+}
+
+.sundial-sprite {
+  width: 74px;
+  height: 74px;
+  margin-left: -26px;
+  filter: drop-shadow(0 5px 10px rgba(24, 14, 6, 0.45));
+  transition: transform 0.4s ease;
+  pointer-events: auto;
+  cursor: pointer;
 }
 
 /* Circular Parchment Minimap */
@@ -328,7 +361,7 @@ canvas {
   width: 96px;
   height: 96px;
   border-radius: 50%;
-  box-shadow: 0 5px 14px rgba(24, 14, 6, 0.4);
+  box-shadow: 0 5px 14px rgba(24, 14, 6, 0.45);
   pointer-events: none;
 }
 
@@ -338,36 +371,42 @@ canvas {
   display: block;
 }
 
-/* Parchment Scroll Quest Panel */
-.missions-panel {
-  max-width: 260px;
+/* Top-Right Painted Parchment Quest Scroll Sprite */
+.missions-scroll {
+  width: 245px;
+  min-height: 225px;
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+  padding: 36px 26px 36px 28px;
+  pointer-events: auto;
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  font-size: 12px;
-  border-left: 8px solid #8c5a32;
+  font-size: 11.5px;
+  filter: drop-shadow(0 6px 14px rgba(24, 14, 6, 0.42));
 }
 
-.missions-panel h4 {
+.missions-scroll h4 {
   font-family: 'Georgia', serif;
-  margin: 0 0 7px;
+  margin: 0 0 6px;
   font-size: 13px;
-  letter-spacing: 0.03em;
-  color: #7c2d12;
-  border-bottom: 1.5px dashed rgba(92, 61, 36, 0.4);
-  padding-bottom: 4px;
+  text-align: center;
+  letter-spacing: 0.04em;
+  color: #5c2810;
+  border-bottom: 1.5px solid rgba(92, 61, 36, 0.35);
+  padding-bottom: 3px;
 }
 
 .mission-item {
   display: flex;
   align-items: flex-start;
-  gap: 7px;
+  gap: 6px;
   margin-bottom: 6px;
-  line-height: 1.32;
+  line-height: 1.28;
   color: #3d2817;
 }
 
 .mission-check {
-  width: 14px;
-  height: 14px;
+  width: 13px;
+  height: 13px;
   border: 1.8px solid #5c3d24;
   border-radius: 3px;
   background: #fbf5e8;
@@ -386,7 +425,7 @@ canvas {
   position: absolute;
   top: -3px;
   left: 1px;
-  font-size: 11px;
+  font-size: 10px;
   font-weight: 900;
   color: #fff;
 }
@@ -404,14 +443,14 @@ canvas {
 /* Toast / Dialogue */
 #toast {
   position: fixed;
-  top: 84px;
+  top: 90px;
   left: 50%;
   transform: translateX(-50%);
   background: #fbf3e4;
   border: 2.5px solid #5c3d24;
   box-shadow:
-    inset 0 0 0 2px rgba(217, 164, 65, 0.35),
-    0 6px 18px rgba(24, 14, 6, 0.38);
+    inset 0 0 0 2px rgba(217, 164, 65, 0.45),
+    0 6px 18px rgba(24, 14, 6, 0.42);
   color: #3d2817;
   padding: 9px 18px;
   border-radius: 999px;
@@ -430,43 +469,40 @@ canvas {
   opacity: 1;
 }
 
-/* Pack Switcher Bar with Painted Medallions */
+/* Pack Switcher Bar */
 .pack-bar {
   position: fixed;
-  bottom: max(14px, env(safe-area-inset-bottom));
+  bottom: max(12px, env(safe-area-inset-bottom));
   left: 50%;
   transform: translateX(-50%);
   display: flex;
-  gap: 10px;
+  gap: 8px;
   align-items: center;
   pointer-events: auto;
-  background: linear-gradient(155deg, rgba(251, 243, 228, 0.94), rgba(235, 212, 175, 0.94));
-  border: 2.5px solid #5c3d24;
-  box-shadow:
-    inset 0 0 0 2px rgba(217, 164, 65, 0.4),
-    0 6px 18px rgba(24, 14, 6, 0.38);
-  border-radius: 18px;
-  padding: 6px 12px;
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+  padding: 10px 18px;
+  filter: drop-shadow(0 6px 14px rgba(24, 14, 6, 0.45));
 }
 
 .cat-chip {
   background: transparent;
   border: 2px solid transparent;
   color: #3d2817;
-  border-radius: 14px;
-  padding: 3px 8px 3px 3px;
+  border-radius: 999px;
+  padding: 2px 9px 2px 2px;
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   font-size: 12px;
   font-weight: 700;
   cursor: pointer;
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 6px;
 }
 
 .cat-chip .chip-ava {
-  width: 44px;
-  height: 44px;
+  width: 46px;
+  height: 46px;
   border-radius: 50%;
   overflow: hidden;
   border: 2px solid #5c3d24;
@@ -484,7 +520,7 @@ canvas {
 
 .cat-chip.active {
   border-color: #d97706;
-  background: rgba(245, 158, 11, 0.24);
+  background: rgba(245, 158, 11, 0.28);
 }
 
 /* Virtual Joystick */
@@ -495,8 +531,9 @@ canvas {
   width: 124px;
   height: 124px;
   border-radius: 50%;
-  background: rgba(251, 243, 228, 0.3);
-  border: 2.5px solid rgba(92, 61, 36, 0.72);
+  background: rgba(251, 243, 228, 0.34);
+  border: 2.5px solid rgba(92, 61, 36, 0.78);
+  box-shadow: inset 0 0 0 2px rgba(217, 164, 65, 0.45);
   backdrop-filter: blur(4px);
   pointer-events: auto;
   touch-action: none;
@@ -515,72 +552,106 @@ canvas {
   box-shadow: 0 4px 12px rgba(24, 14, 6, 0.4);
 }
 
-/* Tactile Illustrated Action Buttons */
+/* Hand-painted Circular Action Buttons */
 .actions-cluster {
   position: fixed;
-  bottom: max(18px, env(safe-area-inset-bottom));
-  right: max(18px, env(safe-area-inset-right));
+  bottom: max(14px, env(safe-area-inset-bottom));
+  right: max(14px, env(safe-area-inset-right));
   display: grid;
-  grid-template-columns: repeat(2, 66px);
-  gap: 10px;
+  grid-template-columns: repeat(2, 74px);
+  gap: 8px;
   pointer-events: auto;
   touch-action: none;
 }
 
-.act-btn {
-  width: 66px;
-  height: 66px;
-  border-radius: 50%;
-  border: 2.5px solid #5c3d24;
-  background: linear-gradient(160deg, #fbf3e4, #e5cba1);
-  color: #3d2817;
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  font-size: 10px;
-  font-weight: 800;
+.sprite-btn {
+  position: relative;
+  width: 74px;
+  height: 78px;
+  border: none;
+  background: transparent;
+  padding: 0;
+  cursor: pointer;
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: 1px;
-  cursor: pointer;
-  box-shadow:
-    inset 0 0 0 2px rgba(217, 164, 65, 0.48),
-    0 5px 14px rgba(24, 14, 6, 0.36);
+  justify-content: flex-start;
   touch-action: none;
 }
 
-.act-btn.primary {
-  background: linear-gradient(160deg, #fcd34d, #d97706);
-  border-color: #4a2e16;
+.sprite-btn img {
+  width: 68px;
+  height: 68px;
+  object-fit: contain;
+  display: block;
+  filter: drop-shadow(0 4px 8px rgba(24, 14, 6, 0.45));
 }
 
-.act-btn:active {
+.sprite-btn span {
+  margin-top: -8px;
+  background: #fbf3e4;
+  border: 1.5px solid #5c3d24;
+  border-radius: 999px;
+  padding: 1px 7px;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  font-size: 9px;
+  font-weight: 800;
+  color: #3d2817;
+  letter-spacing: 0.04em;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.25);
+}
+
+.sprite-btn:active {
   transform: scale(0.92);
 }
 
 @media (max-width: 640px) {
   .breed-grid {
     grid-template-columns: 1fr;
-    max-height: 36vh;
+    max-height: 35vh;
     overflow-y: auto;
   }
   .breed-portrait {
-    width: 50px;
-    height: 50px;
+    width: 48px;
+    height: 48px;
   }
-  .missions-panel {
-    max-width: 178px;
-    font-size: 11px;
+  .district-plaque {
+    width: 175px;
+    min-height: 84px;
+    padding: 11px 28px 11px 13px;
   }
   .progress-bar {
-    width: 120px;
+    width: 112px;
+  }
+  .sundial-sprite {
+    width: 56px;
+    height: 56px;
+    margin-left: -20px;
+  }
+  .missions-scroll {
+    width: 185px;
+    min-height: 185px;
+    padding: 28px 18px 28px 20px;
+    font-size: 10.5px;
   }
   #minimap-wrap,
   #minimap {
-    width: 78px;
-    height: 78px;
+    width: 76px;
+    height: 76px;
   }
   .pack-bar {
-    bottom: 158px;
+    bottom: 162px;
+    padding: 8px 12px;
+  }
+  .actions-cluster {
+    grid-template-columns: repeat(2, 66px);
+  }
+  .sprite-btn {
+    width: 66px;
+    height: 70px;
+  }
+  .sprite-btn img {
+    width: 60px;
+    height: 60px;
   }
 }

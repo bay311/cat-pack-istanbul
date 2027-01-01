@@ -2,38 +2,25 @@ import * as THREE from 'three';
 
 export type BreedId = 'ragdoll' | 'maine_coon' | 'turkish_van' | 'tuxedo' | 'calico';
 
+export type AnimaCatKey =
+  | 'siamese-cat'
+  | 'norwegian-forest-cat'
+  | 'persian-cat'
+  | 'white-cat'
+  | 'calico-cat'
+  | 'black-cat';
+
 export interface BreedConfig {
   id: BreedId;
+  animaKey: AnimaCatKey;
   name: string;
   subtitle: string;
   trait: string;
-  bodyColor: number;
-  pointColor: number;
-  bellyColor: number;
-  eyeLeftColor: number;
-  eyeRightColor: number;
-  noseColor: number;
+  tintHex?: number;
   scale: number;
   speedMultiplier: number;
   jumpMultiplier: number;
   pounceRadius: number;
-  fluffy: boolean;
-  isVanPattern?: boolean;
-  isCalico?: boolean;
-}
-
-export interface CatParts {
-  root: THREE.Group;
-  body: THREE.Group;
-  head: THREE.Group;
-  tail: THREE.Group;
-  tailSegments: THREE.Group[];
-  legFL: THREE.Group;
-  legFR: THREE.Group;
-  legBL: THREE.Group;
-  legBR: THREE.Group;
-  mouthSlot: THREE.Group;
-  ring: THREE.Mesh;
 }
 
 export interface CatEntity {
@@ -41,13 +28,20 @@ export interface CatEntity {
   name: string;
   breed: BreedConfig;
   isPlayer: boolean;
-  parts: CatParts;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  group: any;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  motion: any;
+  ring: THREE.Mesh;
+  carriedMesh: THREE.Group;
   position: THREE.Vector3;
   velocity: THREE.Vector3;
-  rotationY: number;
+  rotationY: number; // 0 = +Z, PI/2 = +X
   onGround: boolean;
-  animTime: number;
+  jumpElapsed: number;
+  jumpDuration: number;
   pounceCooldown: number;
+  pounceAnimTimer: number;
   carryingItem: 'bell' | 'fish' | null;
 }
 
@@ -63,12 +57,12 @@ export interface ColliderBox {
 
 export interface MouseEntity {
   id: number;
-  mesh: THREE.Group;
   position: THREE.Vector3;
   velocity: THREE.Vector3;
   alive: boolean;
   wanderAngle: number;
   wanderTimer: number;
+  phase: number;
 }
 
 export interface MissionProgress {
