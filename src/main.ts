@@ -5,7 +5,7 @@ import { buildCatMesh } from './catMesh';
 import { buildIstanbulWorld } from './world';
 import { BreedId, CatEntity, CatParts, ColliderBox, MissionProgress } from './types';
 import { sfx } from './audio';
-import { getCatPortraitSVG, GHIBLI_ICONS } from './ghibliUi';
+import { drawGhibliMinimap, getCatPortraitImg, GHIBLI_ICONS } from './ghibliUi';
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
@@ -49,26 +49,29 @@ app.innerHTML = `
 
   <div id="hud" style="display:none">
     <div class="hud-top">
-      <div class="panel">
-        <div class="district-row">
-          <div id="sun-dial" class="sun-dial">☀️</div>
-          <div>
-            <div class="district-title">Каракёй: <span id="control-pct">0%</span></div>
-            <div class="progress-bar"><div id="control-fill" class="progress-fill"></div></div>
+      <div class="hud-left-stack">
+        <div class="panel">
+          <div class="district-row">
+            <div id="sun-dial" class="sun-dial">☀️</div>
+            <div>
+              <div class="district-title">Каракёй: <span id="control-pct">0%</span></div>
+              <div class="progress-bar"><div id="control-fill" class="progress-fill"></div></div>
+            </div>
+          </div>
+          <div class="time-row">
+            <span id="time-label">День</span>
+            <button id="time-btn" class="mini-btn">⏩ Время</button>
+            <button id="pack-mode-btn" class="mini-btn">Стая: За мной</button>
           </div>
         </div>
-        <div class="time-row">
-          <span id="time-label">День</span>
-          <button id="time-btn" class="mini-btn">⏩ Время</button>
-          <button id="pack-mode-btn" class="mini-btn">Стая: За мной</button>
-        </div>
+        <div id="minimap-wrap"><canvas id="minimap" width="120" height="120"></canvas></div>
       </div>
 
       <div class="panel missions-panel">
-        <h4>📜 Миссии района</h4>
-        <div id="m-mice" class="mission-item">⬜ Зачистить подвал от мышей (<span id="mice-count">0</span>/6)</div>
-        <div id="m-milkman" class="mission-item">⬜ Помочь молочнику Мехмету (колокольчик на балконе)</div>
-        <div id="m-recruit" class="mission-item">⬜ Принести рыбу с причала кошке у фонтана</div>
+        <h4>Миссии района</h4>
+        <div id="m-mice" class="mission-item"><span class="mission-check"></span><span>Зачистить подвал от мышей <span class="nowrap">(<span id="mice-count">0</span>/6)</span></span></div>
+        <div id="m-milkman" class="mission-item"><span class="mission-check"></span><span>Помочь молочнику Мехмету (колокольчик на балконе)</span></div>
+        <div id="m-recruit" class="mission-item"><span class="mission-check"></span><span>Принести рыбу с причала кошке у фонтана</span></div>
       </div>
     </div>
 
@@ -142,7 +145,7 @@ function renderBreedGrid(
     const card = document.createElement('div');
     card.className = `breed-card ${id === selectedId ? 'selected' : ''}`;
     card.innerHTML = `
-      <div class="breed-portrait">${getCatPortraitSVG(id)}</div>
+      <div class="breed-portrait">${getCatPortraitImg(id, b.name)}</div>
       <div>
         <h3>${b.name}</h3>
         <div class="sub">${b.subtitle}</div>
@@ -227,7 +230,7 @@ function updatePackBar() {
   pack.forEach((cat, idx) => {
     const btn = document.createElement('button');
     btn.className = `cat-chip ${idx === activeCatIndex ? 'active' : ''}`;
-    btn.innerHTML = `<span class="chip-ava">${getCatPortraitSVG(cat.breed.id)}</span><span>${cat.breed.name}</span>`;
+    btn.innerHTML = `<span class="chip-ava">${getCatPortraitImg(cat.breed.id, cat.breed.name)}</span><span>${cat.breed.name}</span>`;
     btn.onclick = () => switchActiveCat(idx);
     bar.appendChild(btn);
   });
@@ -654,8 +657,11 @@ function animate(now: number) {
     }
   }
 
-  // Gentle boat bobbing & collectibles rotation
+  // Gentle boat bobbing, clouds drift, pollen motes & collectibles rotation
   const bob = Math.sin(now * 0.004) * 0.12;
+  world.cloudsGroup.rotation.y += dt * 0.006;
+  world.motes.rotation.y += dt * 0.025;
+  world.motes.position.y = Math.sin(now * 0.001) * 0.25;
   world.boatGroup.position.y = -0.05 + Math.sin(now * 0.0018) * 0.08;
   world.boatGroup.rotation.z = Math.sin(now * 0.0015) * 0.04;
   world.bellMesh.rotation.y += dt * 2;
@@ -664,6 +670,23 @@ function animate(now: number) {
   world.fishMesh.position.y = 1.08 + bob * 0.5;
   world.milkmanMarker.rotation.y += dt * 2;
   world.strayMarker.rotation.y += dt * 2;
+
+  if (gameStarted && pack.length > 0) {
+    const minimapEl = document.getElementById('minimap') as HTMLCanvasElement | null;
+    if (minimapEl) {
+      const p = pack[activeCatIndex];
+      drawGhibliMinimap(minimapEl, {
+        playerX: p.position.x,
+        playerZ: p.position.z,
+        playerYaw: p.rotationY,
+        milkmanDone: missions.milkmanDone,
+        miceDone: missions.miceDone,
+        recruitDone: missions.recruitDone,
+        hasBell: missions.hasBell,
+        hasFish: missions.hasFish,
+      });
+    }
+  }
 
   if (gameStarted && pack.length > 0) {
     const player = pack[activeCatIndex];

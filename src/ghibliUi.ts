@@ -1,101 +1,168 @@
 import { BreedId } from './types';
 
-export function getCatPortraitSVG(id: BreedId): string {
-  switch (id) {
-    case 'ragdoll':
-      return `<svg viewBox="0 0 80 80" xmlns="http://www.w3.org/2000/svg">
-        <circle cx="40" cy="40" r="38" fill="#efe2cc" stroke="#5c3d24" stroke-width="2.5"/>
-        <path d="M18 32 L24 12 L36 24 Q40 22 44 24 L56 12 L62 32 Q66 46 58 58 Q40 66 22 58 Q14 46 18 32Z" fill="#f5e9d6" stroke="#5c3d24" stroke-width="2"/>
-        <path d="M24 12 L34 23 L21 29 Z" fill="#8b6346" stroke="#5c3d24" stroke-width="1.5"/>
-        <path d="M56 12 L46 23 L59 29 Z" fill="#8b6346" stroke="#5c3d24" stroke-width="1.5"/>
-        <ellipse cx="40" cy="44" rx="14" ry="11" fill="#9c7352" opacity="0.85"/>
-        <circle cx="31" cy="39" r="4.5" fill="#38bdf8" stroke="#3b2614" stroke-width="1.2"/>
-        <circle cx="49" cy="39" r="4.5" fill="#38bdf8" stroke="#3b2614" stroke-width="1.2"/>
-        <circle cx="31" cy="39" r="2" fill="#111"/>
-        <circle cx="49" cy="39" r="2" fill="#111"/>
-        <circle cx="32.2" cy="37.8" r="1" fill="#fff"/>
-        <circle cx="50.2" cy="37.8" r="1" fill="#fff"/>
-        <path d="M37 46 L43 46 L40 49 Z" fill="#d98a82"/>
-        <path d="M40 49 Q36 53 33 50 M40 49 Q44 53 47 50" fill="none" stroke="#3b2614" stroke-width="1.5" stroke-linecap="round"/>
-      </svg>`;
-    case 'maine_coon':
-      return `<svg viewBox="0 0 80 80" xmlns="http://www.w3.org/2000/svg">
-        <circle cx="40" cy="40" r="38" fill="#f5deb3" stroke="#5c3d24" stroke-width="2.5"/>
-        <path d="M16 33 L21 8 L35 23 Q40 21 45 23 L59 8 L64 33 Q69 48 59 60 Q40 68 21 60 Q11 48 16 33Z" fill="#d96b27" stroke="#5c3d24" stroke-width="2"/>
-        <path d="M21 8 L19 3 M59 8 L61 3" stroke="#5c3d24" stroke-width="2" stroke-linecap="round"/>
-        <path d="M37 24 L40 31 L43 24 M32 25 L35 30 M48 25 L45 30" stroke="#8c370b" stroke-width="1.8" fill="none" stroke-linecap="round"/>
-        <ellipse cx="40" cy="48" rx="11" ry="8" fill="#f8dec0"/>
-        <circle cx="31" cy="39" r="4.3" fill="#f59e0b" stroke="#3b2614" stroke-width="1.2"/>
-        <circle cx="49" cy="39" r="4.3" fill="#f59e0b" stroke="#3b2614" stroke-width="1.2"/>
-        <circle cx="31" cy="39" r="1.8" fill="#111"/>
-        <circle cx="49" cy="39" r="1.8" fill="#111"/>
-        <circle cx="32.2" cy="37.8" r="1" fill="#fff"/>
-        <circle cx="50.2" cy="37.8" r="1" fill="#fff"/>
-        <path d="M37 46 L43 46 L40 49 Z" fill="#c9655b"/>
-        <path d="M40 49 Q36 53 33 50 M40 49 Q44 53 47 50" fill="none" stroke="#3b2614" stroke-width="1.5" stroke-linecap="round"/>
-      </svg>`;
-    case 'turkish_van':
-      return `<svg viewBox="0 0 80 80" xmlns="http://www.w3.org/2000/svg">
-        <circle cx="40" cy="40" r="38" fill="#e6f0ec" stroke="#5c3d24" stroke-width="2.5"/>
-        <path d="M18 33 L24 12 L36 24 Q40 22 44 24 L56 12 L62 33 Q65 47 57 59 Q40 66 23 59 Q15 47 18 33Z" fill="#ffffff" stroke="#5c3d24" stroke-width="2"/>
-        <path d="M24 12 L35 23 L22 29 Z" fill="#c84b1f" stroke="#5c3d24" stroke-width="1.5"/>
-        <path d="M56 12 L45 23 L58 29 Z" fill="#c84b1f" stroke="#5c3d24" stroke-width="1.5"/>
-        <circle cx="31" cy="39" r="4.3" fill="#38bdf8" stroke="#3b2614" stroke-width="1.2"/>
-        <circle cx="49" cy="39" r="4.3" fill="#eab308" stroke="#3b2614" stroke-width="1.2"/>
-        <circle cx="31" cy="39" r="1.8" fill="#111"/>
-        <circle cx="49" cy="39" r="1.8" fill="#111"/>
-        <circle cx="32.2" cy="37.8" r="1" fill="#fff"/>
-        <circle cx="50.2" cy="37.8" r="1" fill="#fff"/>
-        <path d="M37 46 L43 46 L40 49 Z" fill="#f09ca2"/>
-        <path d="M40 49 Q36 53 33 50 M40 49 Q44 53 47 50" fill="none" stroke="#3b2614" stroke-width="1.5" stroke-linecap="round"/>
-      </svg>`;
-    case 'tuxedo':
-      return `<svg viewBox="0 0 80 80" xmlns="http://www.w3.org/2000/svg">
-        <circle cx="40" cy="40" r="38" fill="#dbe4ee" stroke="#5c3d24" stroke-width="2.5"/>
-        <path d="M18 33 L24 12 L36 24 Q40 22 44 24 L56 12 L62 33 Q65 47 57 59 Q40 66 23 59 Q15 47 18 33Z" fill="#22262e" stroke="#111" stroke-width="2"/>
-        <path d="M29 45 Q40 40 51 45 Q53 58 40 63 Q27 58 29 45Z" fill="#f8fafc"/>
-        <circle cx="31" cy="39" r="4.3" fill="#4ade80" stroke="#111" stroke-width="1.2"/>
-        <circle cx="49" cy="39" r="4.3" fill="#4ade80" stroke="#111" stroke-width="1.2"/>
-        <circle cx="31" cy="39" r="1.8" fill="#111"/>
-        <circle cx="49" cy="39" r="1.8" fill="#111"/>
-        <path d="M37 47 L43 47 L40 50 Z" fill="#e29587"/>
-      </svg>`;
-    case 'calico':
-      return `<svg viewBox="0 0 80 80" xmlns="http://www.w3.org/2000/svg">
-        <circle cx="40" cy="40" r="38" fill="#f5ead8" stroke="#5c3d24" stroke-width="2.5"/>
-        <path d="M18 33 L24 12 L36 24 Q40 22 44 24 L56 12 L62 33 Q65 47 57 59 Q40 66 23 59 Q15 47 18 33Z" fill="#fffaf0" stroke="#5c3d24" stroke-width="2"/>
-        <path d="M20 26 Q32 22 36 36 Q24 40 18 33Z" fill="#d97724"/>
-        <path d="M44 24 Q58 20 62 34 Q50 38 44 24Z" fill="#27272a"/>
-        <circle cx="31" cy="39" r="4.3" fill="#d97706" stroke="#3b2614" stroke-width="1.2"/>
-        <circle cx="49" cy="39" r="4.3" fill="#d97706" stroke="#3b2614" stroke-width="1.2"/>
-        <circle cx="31" cy="39" r="1.8" fill="#111"/>
-        <circle cx="49" cy="39" r="1.8" fill="#111"/>
-        <path d="M37 46 L43 46 L40 49 Z" fill="#e58e88"/>
-      </svg>`;
-  }
+export function getCatPortraitImg(id: BreedId, alt = ''): string {
+  return `<img src="./portraits/${id}.jpg" alt="${alt}" draggable="false" />`;
 }
 
 export const GHIBLI_ICONS = {
-  meow: `<svg viewBox="0 0 36 36" width="24" height="24" xmlns="http://www.w3.org/2000/svg">
-    <path d="M9 17 L11 8 L16 13 Q18 12 20 13 L25 8 L27 17 Q29 24 18 27 Q7 24 9 17Z" fill="#f5deb3" stroke="#4a3018" stroke-width="1.8"/>
-    <circle cx="14" cy="18" r="1.4" fill="#4a3018"/>
-    <circle cx="22" cy="18" r="1.4" fill="#4a3018"/>
-    <path d="M16 21 Q18 23 20 21" fill="none" stroke="#4a3018" stroke-width="1.5" stroke-linecap="round"/>
-    <path d="M29 12 Q33 15 30 19" fill="none" stroke="#d97706" stroke-width="1.8" stroke-linecap="round"/>
+  meow: `<svg viewBox="0 0 40 40" width="28" height="28" xmlns="http://www.w3.org/2000/svg">
+    <path d="M9 21 L11 10 L17 15 Q20 14 23 15 L29 10 L31 21 Q32 30 20 32 Q8 30 9 21Z" fill="#f3dfb8" stroke="#4a2e16" stroke-width="2" stroke-linejoin="round"/>
+    <path d="M11 10 L16 15 L10 18Z M29 10 L24 15 L30 18Z" fill="#d9a66b" stroke="#4a2e16" stroke-width="1.2"/>
+    <circle cx="15.5" cy="21" r="1.7" fill="#4a2e16"/>
+    <circle cx="24.5" cy="21" r="1.7" fill="#4a2e16"/>
+    <path d="M18.5 24 L21.5 24 L20 26Z" fill="#c97267"/>
+    <path d="M16 27 Q18 29 20 26 Q22 29 24 27" fill="none" stroke="#4a2e16" stroke-width="1.6" stroke-linecap="round"/>
+    <path d="M33 14 Q37 17 34 22 M36 10 Q40 15 37 22" fill="none" stroke="#b45309" stroke-width="1.8" stroke-linecap="round"/>
   </svg>`,
-  scent: `<svg viewBox="0 0 36 36" width="24" height="24" xmlns="http://www.w3.org/2000/svg">
-    <path d="M7 22 Q13 15 18 20 Q23 25 29 16" fill="none" stroke="#d97706" stroke-width="2.2" stroke-linecap="round"/>
-    <path d="M9 14 Q15 8 20 13 Q25 18 30 10" fill="none" stroke="#f59e0b" stroke-width="2" stroke-linecap="round"/>
-    <circle cx="29" cy="16" r="2.2" fill="#fbbf24"/>
+  scent: `<svg viewBox="0 0 40 40" width="28" height="28" xmlns="http://www.w3.org/2000/svg">
+    <path d="M6 25 Q13 16 20 22 Q27 28 34 18" fill="none" stroke="#b45309" stroke-width="2.6" stroke-linecap="round"/>
+    <path d="M8 16 Q15 8 22 14 Q28 20 34 10" fill="none" stroke="#d97706" stroke-width="2.2" stroke-linecap="round"/>
+    <path d="M12 31 Q18 26 24 30 Q29 33 33 27" fill="none" stroke="#0284c7" stroke-width="2" stroke-linecap="round" opacity="0.75"/>
+    <circle cx="34" cy="18" r="2.2" fill="#f59e0b"/>
   </svg>`,
-  pounce: `<svg viewBox="0 0 36 36" width="26" height="26" xmlns="http://www.w3.org/2000/svg">
-    <ellipse cx="18" cy="22" rx="7" ry="5.5" fill="#4a3018"/>
-    <circle cx="10" cy="14" r="3" fill="#4a3018"/>
-    <circle cx="15.5" cy="11" r="3" fill="#4a3018"/>
-    <circle cx="21.5" cy="11" r="3" fill="#4a3018"/>
-    <circle cx="26.5" cy="14" r="3" fill="#4a3018"/>
+  pounce: `<svg viewBox="0 0 40 40" width="28" height="28" xmlns="http://www.w3.org/2000/svg">
+    <ellipse cx="20" cy="25" rx="8" ry="6.2" fill="#4a2e16"/>
+    <ellipse cx="11" cy="16" rx="3.2" ry="3.8" fill="#4a2e16" transform="rotate(-18 11 16)"/>
+    <ellipse cx="17" cy="12" rx="3.1" ry="3.9" fill="#4a2e16" transform="rotate(-6 17 12)"/>
+    <ellipse cx="23.5" cy="12" rx="3.1" ry="3.9" fill="#4a2e16" transform="rotate(6 23.5 12)"/>
+    <ellipse cx="29.5" cy="16" rx="3.2" ry="3.8" fill="#4a2e16" transform="rotate(18 29.5 16)"/>
   </svg>`,
-  jump: `<svg viewBox="0 0 36 36" width="24" height="24" xmlns="http://www.w3.org/2000/svg">
-    <path d="M18 7 L18 28 M11 14 L18 7 L25 14" fill="none" stroke="#4a3018" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+  jump: `<svg viewBox="0 0 40 40" width="28" height="28" xmlns="http://www.w3.org/2000/svg">
+    <path d="M9 28 Q16 14 27 16 L31 12 M27 16 L31 20" fill="none" stroke="#4a2e16" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M13 24 Q19 19 25 20" fill="none" stroke="#d97706" stroke-width="2" stroke-linecap="round"/>
+    <path d="M7 33 Q20 29 33 33" fill="none" stroke="#7c5230" stroke-width="1.8" stroke-linecap="round" stroke-dasharray="3 3"/>
   </svg>`,
 };
+
+export interface MinimapState {
+  playerX: number;
+  playerZ: number;
+  playerYaw: number;
+  milkmanDone: boolean;
+  miceDone: boolean;
+  recruitDone: boolean;
+  hasBell: boolean;
+  hasFish: boolean;
+}
+
+export function drawGhibliMinimap(canvas: HTMLCanvasElement, state: MinimapState) {
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+  const w = canvas.width;
+  const h = canvas.height;
+  const cx = w / 2;
+  const cy = h / 2;
+  const r = w / 2 - 4;
+
+  // Map world coordinates [-26..29] -> canvas
+  const toX = (wx: number) => cx + (wx / 30) * (r * 0.92);
+  const toY = (wz: number) => cy + (wz / 30) * (r * 0.92);
+
+  ctx.clearRect(0, 0, w, h);
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  ctx.clip();
+
+  // Warm parchment base
+  ctx.fillStyle = '#efe0c2';
+  ctx.fillRect(0, 0, w, h);
+
+  // Subtle street wash
+  ctx.strokeStyle = '#d7c099';
+  ctx.lineWidth = 10;
+  ctx.beginPath();
+  ctx.moveTo(toX(-16), toY(-10));
+  ctx.lineTo(toX(20), toY(-10));
+  ctx.moveTo(toX(0), toY(-18));
+  ctx.lineTo(toX(0), toY(18));
+  ctx.stroke();
+
+  // Bosphorus water on east
+  ctx.fillStyle = '#7bb4c4';
+  ctx.fillRect(toX(22), 0, w - toX(22), h);
+
+  // Wooden pier
+  ctx.fillStyle = '#a06a38';
+  ctx.fillRect(toX(22), toY(-3), toX(28) - toX(22), toY(1.5) - toY(-3));
+
+  // Buildings footprints
+  ctx.fillStyle = '#c49a6c';
+  ctx.strokeStyle = '#6b4829';
+  ctx.lineWidth = 1.2;
+  const drawBox = (x: number, z: number, bw: number, bd: number) => {
+    ctx.fillRect(toX(x - bw / 2), toY(z - bd / 2), (bw / 30) * r * 0.92, (bd / 30) * r * 0.92);
+    ctx.strokeRect(toX(x - bw / 2), toY(z - bd / 2), (bw / 30) * r * 0.92, (bd / 30) * r * 0.92);
+  };
+  drawBox(-20, -16, 10, 10);
+  drawBox(-20, 14, 10, 12);
+  drawBox(-8, 21, 14, 8);
+  drawBox(10, 21, 12, 8);
+
+  // Basement zone
+  ctx.fillStyle = state.miceDone ? 'rgba(101, 163, 13, 0.35)' : 'rgba(180, 83, 9, 0.32)';
+  ctx.fillRect(toX(4), toY(-22), toX(16) - toX(4), toY(-10) - toY(-22));
+  ctx.strokeStyle = '#5c3d24';
+  ctx.strokeRect(toX(4), toY(-22), toX(16) - toX(4), toY(-10) - toY(-22));
+
+  // Fountain
+  ctx.fillStyle = '#5ea5b8';
+  ctx.beginPath();
+  ctx.arc(toX(6), toY(10), 4, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Quest markers
+  const dot = (wx: number, wz: number, color: string) => {
+    ctx.fillStyle = color;
+    ctx.strokeStyle = '#3d2817';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.arc(toX(wx), toY(wz), 3.8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  };
+
+  if (!state.milkmanDone) {
+    dot(state.hasBell ? -10 : -15, state.hasBell ? -6.5 : 12.2, '#38bdf8');
+  }
+  if (!state.recruitDone) {
+    dot(state.hasFish ? 9.2 : 26.5, state.hasFish ? 10.5 : -1, '#4ade80');
+  }
+  if (!state.miceDone) {
+    dot(10, -16, '#f97316');
+  }
+
+  // Player arrow
+  const px = toX(state.playerX);
+  const py = toY(state.playerZ);
+  ctx.save();
+  ctx.translate(px, py);
+  ctx.rotate(Math.atan2(Math.sin(state.playerYaw), -Math.cos(state.playerYaw)));
+  ctx.fillStyle = '#d97706';
+  ctx.strokeStyle = '#3d2817';
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.moveTo(0, -6);
+  ctx.lineTo(4.5, 4.5);
+  ctx.lineTo(0, 2);
+  ctx.lineTo(-4.5, 4.5);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+
+  ctx.restore();
+
+  // Brass compass border
+  ctx.strokeStyle = '#5c3d24';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.strokeStyle = '#d9a441';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.arc(cx, cy, r - 2.5, 0, Math.PI * 2);
+  ctx.stroke();
+}
