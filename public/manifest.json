@@ -1,0 +1,18 @@
+{
+  "name": "Когти Стамбула — Cat Pack 3D",
+  "short_name": "Когти Стамбула",
+  "description": "3D игра про кошачью стаю в Стамбуле: породы, миссии, смена дня и ночи и захват районов.",
+  "start_url": "./",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#140e0a",
+  "theme_color": "#1f150e",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
